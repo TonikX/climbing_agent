@@ -50,7 +50,7 @@ async def ingest(session, raw: dict) -> dict:
     voice = msg.voice if not envelope.callback_query else None
     lane = "fast" if menu_command or envelope.callback_query or command.startswith("/") or user.status != "active" else "ai"
     dialog = await session.get(DialogState, user.id)
-    if dialog and (dialog.data.get("form") not in ("attempt_manage", "attempt_capture") or dialog.state == "attempt_value" or
+    if dialog and (dialog.data.get("form") not in ("attempt_manage", "attempt_capture") or dialog.state in ("attempt_value", "attempt_route", "attempt_route_own") or
                    (dialog.state == "catalog_choice" and not voice)):
         lane = "fast"
     if not command and not voice:

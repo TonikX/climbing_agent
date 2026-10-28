@@ -48,6 +48,16 @@ async def patch_rows(session, uid, tid, version, ids, changes):
     for field in ("name", "grade", "style", "belay", "is_test", "region", "sector"):
         if field in values and values[field] is None:
             raise HTTPException(422, f"{field} cannot be null")
+    catalogue_route = None
+    if values.get("route_id"):
+        if any(key in values for key in ("name", "grade", "region", "sector")):
+            raise HTTPException(422, "Select a catalogue route or supply custom route fields, not both")
+        from app.catalog_search import target
+        catalogue_route = await target(session, uid, "routes", values["route_id"])
+        catalogue_section = await target(session, uid, "sections", catalogue_route.section_id)
+        catalogue_area = await target(session, uid, "locations", catalogue_section.location_id)
+    elif "route_id" in values and not values.get("name"):
+        raise HTTPException(422, "Specify a name for a custom route")
     all_rows = await rows(session, uid, tid)
     selected = [x for x in all_rows if x.id in ids]
     if len(selected) != len(set(ids)):
@@ -70,6 +80,16 @@ async def patch_rows(session, uid, tid, version, ids, changes):
         for field in ("falls", "hangs"):
             if field in item_raw:
                 setattr(item, field, item_raw[field])
+        if catalogue_route:
+            snapshot = {**(item.route_snapshot or {}), "name":catalogue_route.name,
+                "grade":catalogue_route.grade, "areaId":catalogue_area.id, "sectorId":catalogue_section.id}
+            if snapshot != item.route_snapshot or item.route_id != catalogue_route.id:
+                key = f"{tid}:{item.route_session_key or item.id}:{catalogue_route.id}"
+                item.route_session_key = "route_session_"+hashlib.sha256(key.encode()).hexdigest()[:32]
+                item.route_id, item.route_snapshot = catalogue_route.id, snapshot
+            if catalogue_section not in training.sections:
+                training.sections.append(catalogue_section)
+            continue
         if any(field in values for field in ("name", "grade", "region", "sector")):
             snapshot = {**(item.route_snapshot or {})}
             for field in ("name", "grade"):
@@ -91,10 +111,28 @@ async def patch_rows(session, uid, tid, version, ids, changes):
                 snapshot.update(areaId=area.id,sectorId=sector.id if sector else None)
                 if sector and sector not in training.sections:
                     training.sections.append(sector)
-            if snapshot != item.route_snapshot:
+            replacement_id = None
+            if "name" in values:
+                # A custom name belongs to a private catalogue copy, never rename a shared route.
+                area = await session.get(Location, snapshot.get("areaId")) if snapshot.get("areaId") else None
+                sector = await session.get(Section, snapshot.get("sectorId")) if snapshot.get("sectorId") else None
+                if area and sector:
+                    from app.catalog_capture import private_hierarchy
+                    from app.tool_service import _route
+                    custom = dict(region=area.name, sector=sector.name, name=snapshot["name"],
+                        location_id=area.id, section_id=sector.id, create_name=True)
+                    await private_hierarchy(session, uid, custom, training)
+                    area = await session.get(Location, custom["location_id"])
+                    sector = await session.get(Section, custom["section_id"])
+                    replacement = await _route(session, sector, {"name":snapshot["name"], "grade":snapshot.get("grade")})
+                    replacement_id = replacement.id
+                    if sector not in training.sections:
+                        training.sections.append(sector)
+                    snapshot.update(areaId=area.id, sectorId=sector.id)
+            if snapshot != item.route_snapshot or ("route_id" in values and item.route_id != replacement_id):
                 key = f"{tid}:{item.route_session_key or item.id}:{snapshot.get('name')}:{snapshot.get('grade')}:{snapshot.get('areaId')}:{snapshot.get('sectorId')}"
                 item.route_session_key = "route_session_"+hashlib.sha256(key.encode()).hexdigest()[:32]
-                item.route_id = None
+                item.route_id = replacement_id
                 item.route_snapshot = snapshot
     if "region" in values and len(selected)==len(all_rows):
         area_ids={x.route_snapshot.get("areaId") for x in selected}
@@ -305,6 +343,7 @@ async def handle(session, user, job, reply):
             ("region","Район"),("sector","Сектор"),("name","Название"),("grade","Категория"),("clean_ascent","Чистота"),("reached_top","Дошёл до конца"),
             ("style","Стиль"),("belay","Страховка"),("falls","Срывы"),("hangs","Зависания"),("notes","Комментарий"),
             ("is_test","🧪 Тестовая запись"))]
+        keyboard.insert(0, [button("🧗 Выбрать другую трассу", "am:route:"+editor_token)])
         keyboard.append([button("💬 Изменить через LLM","am:ai:"+editor_token)])
         keyboard.append([button("🗑 Удалить попытку","am:askdelete")])
         keyboard.append([button("← Пролазы тренировки","tr:"+training.id)])
@@ -335,6 +374,9 @@ async def handle(session, user, job, reply):
         await reply(session,job,"Действие отменено.",menu(bool(await training_for(session,user.id,"current"))))
         return True
     data=dialog.data
+    from app.attempt_route_edit import handle as route_edit
+    if await route_edit(session, user, job, dialog, reply):
+        return True
     if command.startswith("am:ai:"):
         if command.removeprefix("am:ai:")!=data.get("editor_token"):
             await reply(session,job,"Карточка устарела. Выберите попытку заново.")

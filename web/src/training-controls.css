@@ -106,3 +106,6 @@
     flex: 1;
   }
 }
+
+.training-dialog .capture-catalog > label { display: block; margin-bottom: 0; }
+.training-dialog .capture-search input { width: 100%; min-width: 0; }

@@ -23,6 +23,7 @@ class Claim(Strict):
 
 
 class AttemptChanges(Strict):
+    route_id: str | None = Field(default=None, min_length=1, max_length=100)
     _known_facts = field_validator("reached_top", "clean_ascent", "belay", mode="before")(known_attempt_fact)
     _route_name = field_validator("name", mode="before")(route_name)
     region: str | None = Field(default=None, min_length=1, max_length=200)
