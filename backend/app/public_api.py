@@ -389,10 +389,12 @@ async def grade_ascents(session: Session, uid: UserId,
         date_from: str | None = None, date_to: str | None = None,
         region: str | None = Query(default=None, max_length=200),
         area_id: str | None = Query(default=None, max_length=200),
+        environment: Literal["indoor", "outdoor"] | None = None,
+        discipline: Literal["rope", "bouldering"] | None = None,
         offset: int = Query(default=0, ge=0), limit: int = Query(default=20, ge=1, le=100)):
     from app.statistics_pyramid import ascents
     return await ascents(session, uid, date_from=date_from, date_to=date_to, grade=grade,
-        region=region, area_id=area_id, style=style, group_style=group_style, belay=belay, offset=offset, limit=limit)
+        region=region, area_id=area_id, style=style, group_style=group_style, belay=belay, offset=offset, limit=limit, environment=environment, discipline=discipline)
 
 
 @router.get("/statistics/{scope}", response_model=StatisticsDTO, response_model_exclude_unset=True)
@@ -400,9 +402,11 @@ async def stats(scope: Literal["week", "month", "all", "progress", "grades", "lo
                 session: Session, uid: UserId, date_from: str | None = None, date_to: str | None = None,
                 grade: str | None = Query(default=None, max_length=30),
                 region: str | None = Query(default=None, max_length=200),
-                area_id: str | None = Query(default=None, max_length=200)):
+                area_id: str | None = Query(default=None, max_length=200),
+                environment: Literal["indoor", "outdoor"] | None = None,
+                discipline: Literal["rope", "bouldering"] | None = None):
     return await StatisticsService.read(session, {"user": {"id": uid}, "scope": scope, "dateFrom": date_from, "dateTo": date_to, "grade": grade,
-        "region": region, "areaId": area_id})
+        "region": region, "areaId": area_id, "environment":environment, "discipline":discipline})
 
 
 async def versioned_training(session, uid, training_id, expected):

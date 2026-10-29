@@ -23,6 +23,8 @@ class Claim(Strict):
 
 
 class AttemptChanges(Strict):
+    color: str | None = Field(default=None, max_length=100)
+    description: str | None = Field(default=None, max_length=300)
     route_id: str | None = Field(default=None, min_length=1, max_length=100)
     _known_facts = field_validator("reached_top", "clean_ascent", "belay", mode="before")(known_attempt_fact)
     _route_name = field_validator("name", mode="before")(route_name)
@@ -41,6 +43,8 @@ class AttemptChanges(Strict):
 
 
 class Intent(Strict):
+    environment: Literal["indoor", "outdoor"] | None = None
+    discipline: Literal["rope", "bouldering"] | None = None
     _route_name = field_validator("name", mode="before")(route_name)
     kind: Literal["statistics", "attempt", "update_attempts", "delete_attempts", "clarify"]
     region: str | None = Field(default=None, min_length=1, max_length=200)
@@ -65,6 +69,8 @@ class Intent(Strict):
     attempts: int | None = Field(default=None, ge=1, le=100)
     notes: str | None = Field(default=None, max_length=1000)
     is_test: bool = False
+    color: str | None = Field(default=None, max_length=100)
+    description: str | None = Field(default=None, max_length=300)
     continue_current_route: bool = False
     question: str | None = Field(default=None, max_length=500)
 
@@ -195,17 +201,22 @@ class AccountBlock(Strict):
 
 
 class WebAttemptCreate(SummaryAttempt):
+    name: str | None = Field(default=None, max_length=200)
+    color: str | None = Field(default=None, max_length=100)
+    description: str | None = Field(default=None, max_length=300)
+    continue_attempt_id: str | None = None
+    discipline: Literal["rope", "bouldering", "mixed"] = "mixed"
     """One transaction creates any private catalogue entries and the attempt."""
     grade: str = Field(min_length=1, max_length=30)
     reached_top: bool | None = None
     clean_ascent: bool | None = None
-    belay: Literal["lead", "top_rope", "auto_belay", "bouldering"]
+    belay: Literal["lead", "top_rope", "auto_belay", "bouldering"] | None = None
     date: date
     training_id: str | None = None
     location_id: str | None = None
     section_id: str | None = None
-    region: str = Field(min_length=1, max_length=200)
-    sector: str = Field(min_length=1, max_length=200)
+    region: str | None = Field(default=None, max_length=200)
+    sector: str | None = Field(default=None, max_length=200)
     environment: Literal["indoor", "outdoor"] = "outdoor"
 
 

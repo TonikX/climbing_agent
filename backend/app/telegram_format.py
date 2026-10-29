@@ -56,9 +56,11 @@ def ascent_card(item, region=None, sector=None):
     from app.grades import normalize_grade
     snapshot = item.route_snapshot or {}
     return (("🧪 Тестовая запись — не учитывается в статистике.\n" if item.is_test else "") +
-            f"Регион: {known_value(region)}\nСектор: {known_value(sector)}\n"
+            f"{'Скалодром' if 'anonymous' in snapshot else 'Регион'}: {known_value(region)}\nСектор: {known_value(sector or snapshot.get('zone'))}\n"
             f"Название трассы: {known_value(route_name(snapshot.get('name')))}\n"
-            f"Категория: {known_value(normalize_grade(snapshot.get('grade')))}\n"
+            f"Категория: {known_value(normalize_grade(snapshot.get('grade')))}\n" +
+            (f"Цвет: {snapshot['color']}\n" if snapshot.get("color") else "") +
+            (f"Описание: {snapshot['description']}\n" if snapshot.get("description") else "") +
             f"Дошёл до конца: {known_boolean(item.reached_top)}\n"
             f"Чисто: {known_boolean(item.clean_ascent)}\n"
             f"Стиль: {STYLE_NAMES.get(item.style, 'Неизвестно')}\n"

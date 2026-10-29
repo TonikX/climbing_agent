@@ -52,6 +52,8 @@ export function AttemptEdit({
   const [falls, setFalls] = useState(attempt.falls?.toString() ?? "");
   const [hangs, setHangs] = useState(attempt.hangs?.toString() ?? "");
   const [notes, setNotes] = useState(attempt.notes ?? "");
+  const [color,setColor] = useState(attempt.route_snapshot.color ?? "");
+  const [description,setDescription] = useState(attempt.route_snapshot.description ?? "");
   const [test, setTest] = useState(attempt.is_test);
   const [area, setArea] = useState<Entry>({
     name: demo ? (training.demoLocation ?? "") : "",
@@ -174,6 +176,8 @@ export function AttemptEdit({
     for (const key of Object.keys(values) as (keyof typeof values)[]) {
       if (values[key] !== before[key]) changes[key] = values[key];
     }
+    if (color !== (attempt.route_snapshot.color ?? "")) changes.color = color.trim() || null;
+    if (description !== (attempt.route_snapshot.description ?? "")) changes.description = description.trim() || null;
     if (routeChanged) {
       if (route.id) {
         delete changes.name; delete changes.grade;
@@ -279,6 +283,10 @@ export function AttemptEdit({
           />
           <p>Найдите другую трассу в БД или введите своё название. Своя трасса сохранится в личном каталоге.</p>
           {resolvingRoute && <p role="status">Загружаем район и сектор трассы…</p>}
+          {training.environment === "indoor" && <>
+            <label>Цвет<input value={color} maxLength={100} onChange={e=>setColor(e.target.value)} /></label>
+            <label>Описание / расположение<input value={description} maxLength={300} onChange={e=>setDescription(e.target.value)} /></label>
+          </>}
           <label>
             Категория
             <input

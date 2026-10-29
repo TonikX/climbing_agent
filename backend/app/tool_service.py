@@ -255,7 +255,16 @@ async def _attempt(session: AsyncSession, training: TrainingSession, area: Locat
     await _visible(session, default_section)
     previous = await _last_attempt(session, training.user_id, training_id=training.id)
     is_test = bool(raw.get("isTest", False) or force_test)
-    continuing = bool(raw.get("continueCurrentRoute"))
+    indoor = training.environment == "indoor"
+    continuing = bool(raw.get("continueCurrentRoute") or raw.get("continueAttemptId"))
+    if raw.get("continueAttemptId"):
+        previous = await session.scalar(select(RouteAttempt).options(selectinload(RouteAttempt.route).selectinload(Route.section)).where(RouteAttempt.id == raw["continueAttemptId"], RouteAttempt.training_id == training.id))
+        if not previous:
+            raise _bad("Attempt does not belong to this training", 404)
+    if indoor and getattr(training, "discipline", "mixed") == "bouldering":
+        if raw.get("belay") not in (None, "unknown", "bouldering"):
+            raise _bad("Bouldering training requires bouldering belay", 422)
+        raw = {**raw, "belay":"bouldering"}
     if continuing and not previous:
         raise _bad("There is no current route to continue", 409)
     if continuing and previous:
@@ -263,7 +272,14 @@ async def _attempt(session: AsyncSession, training: TrainingSession, area: Locat
             raise _bad("continueCurrentRoute cannot be combined with another route", 409)
         raw = {**raw, "routeId": previous.route_id,
                "name": (previous.route_snapshot or {}).get("name"),
-               "grade": (previous.route_snapshot or {}).get("grade")}
+               "grade": (previous.route_snapshot or {}).get("grade"),
+               "color": (previous.route_snapshot or {}).get("color"),
+               "description": (previous.route_snapshot or {}).get("description"),
+               "zone": (previous.route_snapshot or {}).get("zone")}
+        if "belay" not in raw or raw.get("belay") == "unknown":
+            raw["belay"] = previous.belay
+        default_section = None
+        area = await session.get(Location, previous.route_snapshot["areaId"]) if previous.route_snapshot.get("areaId") else None
         if previous.route:
             default_section = previous.route.section
         elif (previous.route_snapshot or {}).get("sectorId"):
@@ -271,7 +287,8 @@ async def _attempt(session: AsyncSession, training: TrainingSession, area: Locat
         if default_section:
             area = await session.get(Location, default_section.location_id)
     section = await _section(session, area, raw.get("sector")) if raw.get("sector") else default_section
-    route = await _route(session, section, raw)
+    anonymous = indoor and not raw.get("routeId") and (not raw.get("name") or (continuing and (previous.route_snapshot or {}).get("anonymous")))
+    route = None if anonymous else await _route(session, section, raw)
     if route and not section:
         section = await session.get(Section, route.section_id)
     if section and not area:
@@ -280,7 +297,7 @@ async def _attempt(session: AsyncSession, training: TrainingSession, area: Locat
         raise _bad("Route does not belong to the selected area")
     sequence = int(await session.scalar(select(func.coalesce(func.max(RouteAttempt.sequence), 0)).where(
         RouteAttempt.training_id == training.id))) + 1
-    same_as_previous = bool(previous and (
+    same_as_previous = bool(not indoor and previous and (
         (route and previous.route_id == route.id) or
         (not route and _norm((previous.route_snapshot or {}).get("name")) == _norm(raw.get("name")) and
          _norm((previous.route_snapshot or {}).get("grade")) == _norm(raw.get("grade")))))
@@ -290,8 +307,14 @@ async def _attempt(session: AsyncSession, training: TrainingSession, area: Locat
     attempt_number = int(await session.scalar(select(func.coalesce(func.max(RouteAttempt.attempt_number), 0)).where(
         RouteAttempt.training_id == training.id,
         RouteAttempt.route_session_key == route_session_key))) + 1
+    if indoor and not raw.get("grade") and not (route and route.grade):
+        raise _bad("Specify grade for a gym route", 422)
+    if anonymous and not continuing:
+        number = int(await session.scalar(select(func.count(func.distinct(RouteAttempt.route_session_key))).where(
+            RouteAttempt.training_id == training.id, RouteAttempt.route_snapshot["anonymous"].as_boolean().is_(True)))) + 1
+        raw = {**raw, "name":f"Трасса {number}"}
     if not route and not raw.get("name"):
-        raise _bad("Specify route name or routeId")
+        raise _bad("Specify route name or routeId", 422)
     raw = with_clean_counters(raw)
     facts = outcome(raw)
     belay = validated_belay(raw)
@@ -309,7 +332,8 @@ async def _attempt(session: AsyncSession, training: TrainingSession, area: Locat
         is_test=is_test,
         route_snapshot={"name": raw.get("name") or (route.name if route else None),
                         "grade": raw.get("grade") or (route.grade if route else None),
-                        "areaId": area.id if area else None, "sectorId": section.id if section else None},
+                        "areaId": area.id if area else None, "sectorId": section.id if section else None,
+                        **({"anonymous":anonymous, "color":raw.get("color"), "description":raw.get("description"), "zone":raw.get("zone") or (section.name if section else None)} if indoor else {})},
     )
     session.add(item)
     if section and section not in training.sections:
@@ -361,7 +385,7 @@ async def _start(session: AsyncSession, p: dict[str, Any]) -> dict[str, Any]:
     section = await _section(session, area, p.get("sector"))
     item = TrainingSession(user_id=user.id, status="active", local_date=_date(p["date"]) if p.get("date") else _today(user),
                            started_at=_dt(p.get("startedAt")), timezone=user.timezone,
-                           environment=p.get("environment") or "unknown", primary_location_id=area.id if area else None,
+                           environment=p.get("environment") or "unknown", discipline=p.get("discipline") or "mixed", primary_location_id=area.id if area else None,
                            weather=p.get("weather"), notes=p.get("notes"), attempts=[],
                            sections=[section] if section else [], gear=await _gear_ids(session, user.id, p.get("gearIds")))
     session.add(item)
@@ -704,6 +728,7 @@ async def _get_current(session: AsyncSession, p: dict[str, Any]) -> dict[str, An
     attempts = [a for a in training.attempts if p.get("includeTest") or not a.is_test]
     response: dict[str, Any] = {
         "active": True, "id": training.id, "status": training.status,
+        "environment":training.environment, "discipline":training.discipline,
         "testMode": user.test_mode_enabled,
         "date": training.local_date.isoformat(), "durationMinutes": _duration_minutes(training),
         "location": {"name": area.name} if area else None,
@@ -750,7 +775,9 @@ def _filter_statistics_rows(rows, p: dict[str, Any]):
         category = _historical_grade(attempt)
         return (not p.get("routeId") or attempt.route_id == p["routeId"]) and \
                (not route_name or route_name in name) and (not grade or grade == category)
-    return [(training, attempt) for training, attempt in rows if matches(attempt)]
+    return [(training, attempt) for training, attempt in rows if matches(attempt)
+            and (not p.get("environment") or training.environment == p["environment"])
+            and (not p.get("discipline") or (attempt.belay == "bouldering") == (p["discipline"] == "bouldering"))]
 
 
 async def _statistics(session: AsyncSession, p: dict[str, Any]) -> dict[str, Any]:

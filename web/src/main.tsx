@@ -113,6 +113,8 @@ function App() {
     grade: params.get("grade") || "",
     region: params.get("region") || "",
     areaId: params.get("area_id") || "",
+    environment: params.get("environment") || "",
+    discipline: params.get("discipline") || "",
   });
   const [preset, setPreset] = useState(
     params.has("from") && params.get("from") === "" && params.has("to") && params.get("to") === ""
@@ -124,6 +126,7 @@ function App() {
   const [editingAttempt, setEditingAttempt] = useState<Attempt | null>(null);
   const reopenTraining = useRef<Training | null>(null);
   const [capture, setCapture] = useState(false);
+  const [repeatAttempt, setRepeatAttempt] = useState<Attempt | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [csrf, setCsrf] = useState("");
   const [loginEnabled, setLoginEnabled] = useState(false);
@@ -164,6 +167,8 @@ function App() {
     if (filters.grade) q.set("grade", filters.grade);
     if (filters.region) q.set("region", filters.region);
     if (filters.areaId) q.set("area_id", filters.areaId);
+    if (filters.environment) q.set("environment",filters.environment);
+    if (filters.discipline) q.set("discipline",filters.discipline);
     q.set("view", statisticsView);
     history.replaceState(null, "", "?" + q);
   }, [page, filters, isDemo, statisticsView]);
@@ -411,7 +416,7 @@ function App() {
               </p>
             </div>
             {user && !busy ? (
-              <button className="capture-open" onClick={() => setCapture(true)}>
+              <button className="capture-open" onClick={() => { setRepeatAttempt(null); setCapture(true); }}>
                 + Записать пролаз
               </button>
             ) : (
@@ -573,6 +578,12 @@ function App() {
                     </label>
                   </div>
                   <div className="place-filters">
+                    <label><span>Место лазания</span><select disabled={isDemo} value={filters.environment || ""} onChange={e=>setFilters({...filters,environment:e.target.value})}>
+                      <option value="">Скалы и скалодром</option><option value="outdoor">Скалы</option><option value="indoor">Скалодром</option>
+                    </select></label>
+                    <label><span>Дисциплина</span><select disabled={isDemo} value={filters.discipline || ""} onChange={e=>setFilters({...filters,discipline:e.target.value})}>
+                      <option value="">Все дисциплины</option><option value="rope">Трудность</option><option value="bouldering">Боулдеринг</option>
+                    </select></label>
                     <label>
                       <span>Регион</span>
                       <select
@@ -747,6 +758,7 @@ function App() {
                                           : "Результат неизвестен"}
                                 </span>
                               </div>
+                              {(a.route_snapshot.color || a.route_snapshot.description || a.route_snapshot.zone) && <p>{[a.route_snapshot.zone,a.route_snapshot.color,a.route_snapshot.description].filter(Boolean).join(" · ")}</p>}
                               <dl className="attempt-fields">
                                 <div>
                                   <dt>Стиль</dt>
@@ -767,6 +779,10 @@ function App() {
                               {a.notes && (
                                 <p className="attempt-note">{a.notes}</p>
                               )}
+                              {selected.environment === "indoor" && selected.status === "active" && <div className="training-buttons">
+                                <button onClick={() => {setRepeatAttempt(a); setCapture(true);}}>Ещё попытка</button>
+                                <button onClick={() => {setRepeatAttempt(null); setCapture(true);}}>Другая трасса</button>
+                              </div>}
                               <div className="training-buttons">
                                 <button onClick={() => setEditingAttempt(a)}>
                                   Изменить пролаз
@@ -1133,6 +1149,7 @@ function App() {
           )}
           {capture && user && (
             <AttemptForm
+              repeat={repeatAttempt}
               csrf={csrf}
               demo={isDemo}
               timezone={user.timezone}

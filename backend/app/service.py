@@ -59,6 +59,7 @@ async def start_training(session: AsyncSession, user_id: str, command: TrainingC
         local_date=command.date,
         timezone=user.timezone,
         environment=command.environment,
+        discipline=command.discipline,
         notes=command.notes,
         attempts=[],
     )
@@ -69,20 +70,24 @@ async def start_training(session: AsyncSession, user_id: str, command: TrainingC
 async def list_trainings(
     session: AsyncSession, user_id: str, include_test: bool = False, cursor: str | None = None, limit: int = 50,
     date_from: date | None = None, date_to: date | None = None, region: str | None = None,
-    area_id: str | None = None, grade: str | None = None,
+    area_id: str | None = None, grade: str | None = None, environment: str | None = None, discipline: str | None = None,
 ) -> list[TrainingSession]:
     query = select(TrainingSession).options(selectinload(TrainingSession.attempts))
+    if environment:
+        query = query.where(TrainingSession.environment == environment)
     if date_from and date_to and date_from > date_to:
         raise HTTPException(422, "date_from must not be after date_to")
     if date_from:
         query = query.where(TrainingSession.local_date >= date_from)
     if date_to:
         query = query.where(TrainingSession.local_date <= date_to)
-    if region or area_id or grade:
+    if region or area_id or grade or discipline:
         from app.training_places import attempt_filters
         matching = select(RouteAttempt.id).where(RouteAttempt.training_id == TrainingSession.id,
-            attempt_filters(region=region, area_id=area_id, grade=grade, include_test=include_test)).correlate(TrainingSession).exists()
-        query = query.where(matching)
+            attempt_filters(region=region, area_id=area_id, grade=grade, include_test=include_test))
+        if discipline:
+            matching = matching.where(RouteAttempt.belay == "bouldering" if discipline == "bouldering" else RouteAttempt.belay != "bouldering")
+        query = query.where(matching.correlate(TrainingSession).exists())
     if cursor:
         anchor = await session.scalar(select(TrainingSession).where(TrainingSession.id == cursor, TrainingSession.user_id == user_id))
         if not anchor:
@@ -136,7 +141,7 @@ async def append_attempt(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Training is completed")
     raw = command.model_dump(exclude_unset=True)
     for old, new in (("reached_top", "reachedTop"), ("clean_ascent", "cleanAscent"),
-                     ("route_id", "routeId"), ("is_test", "isTest")):
+                     ("route_id", "routeId"), ("continue_attempt_id", "continueAttemptId"), ("is_test", "isTest")):
         if old in raw: raw[new] = raw.pop(old)
     section = await session.get(Section, command.section_id) if command.section_id else None
     if command.section_id and not section:

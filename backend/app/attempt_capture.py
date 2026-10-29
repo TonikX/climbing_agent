@@ -39,7 +39,7 @@ async def save_or_ask(session, user, job, intent, reply):
     clear_inferred(facts)
     if intent.continue_current_route and not pending:
         previous = job.payload.get("last_route") or {}
-        facts.update({k: previous[k] for k in ("name", "grade", "region", "sector") if previous.get(k)})
+        facts.update({k: previous[k] for k in ("name", "grade", "region", "sector", "belay", "color", "description") if previous.get(k)})
     # Defaults from Pydantic are not evidence supplied by the user/model.
     supplied = intent.model_dump(exclude_none=True, exclude_unset=True)
     # A correction replaces dependent draft facts, while contradictory facts in
@@ -55,7 +55,7 @@ async def save_or_ask(session, user, job, intent, reply):
             facts.pop("reached_top", None)
         if "clean_ascent" not in supplied:
             facts.pop("clean_ascent", None)
-    for key in (*FIELDS, "reached_top", "falls", "hangs", "attempts", "notes"):
+    for key in (*FIELDS, "reached_top", "falls", "hangs", "attempts", "notes", "color", "description"):
         if key in supplied and supplied[key] not in ("", "unknown"):
             if key in ("region", "sector", "name") and supplied[key] != facts.get(key):
                 from app.catalog_capture import reset_from
@@ -80,6 +80,12 @@ async def save_or_ask(session, user, job, intent, reply):
                            s.name.casefold() == facts.get("sector", "").casefold()), None)
             if sector:
                 facts.setdefault("section_id", sector.id)
+    if intent.continue_current_route and getattr(training,"environment","unknown") == "indoor" and not pending:
+        previous = job.payload.get("last_route") or {}
+        facts["continue_attempt_id"] = previous.get("id")
+        if not facts["continue_attempt_id"]:
+            await reply(session, job, "Нет предыдущей трассы в текущей тренировке.")
+            return
     await complete_facts(session, user, job, training, facts, reply)
 
 
@@ -98,7 +104,12 @@ async def complete_facts(session, user, job, training, facts, reply, browse=Fals
         facts["grade"] = normalize_grade(facts["grade"])
     if facts.get("name"):
         facts["name"] = route_name(facts["name"])
-    if not await resolve(session, user, job, training, facts, reply, browse):
+    indoor = getattr(training,"environment","unknown") == "indoor"
+    if indoor:
+        facts["indoor"] = True
+        if getattr(training, "discipline", "mixed") == "bouldering" and facts.get("belay") in (None,"unknown"):
+            facts["belay"] = "bouldering"
+    if (not indoor or facts.get("place_only") or facts.get("route_id") or browse) and not await resolve(session, user, job, training, facts, reply, browse):
         return
     if facts.get("place_only"):
         await private_hierarchy(session, user.id, facts, training)
@@ -117,17 +128,27 @@ async def complete_facts(session, user, job, training, facts, reply, browse=Fals
                          "token": job.id, "facts": facts})
         await reply(session, job, "Пролаз пока не сохранён. Уточните:\n" + "\n".join("• " + x for x in missing) +
                     "\nОтветьте текстом или голосом. /cancel — отмена.",
-                    ([[button("✍️ Уточнить вручную", "catalog:manual")]] if facts.get("name") else [])+
+                    ([[button("✍️ Уточнить вручную", "catalog:manual")]] if facts.get("name") or indoor else [])+
                     [[button("📚 Выбрать из каталога", "catalog:choose")]])
         return
     raw = {camel: facts[key] for key, camel in {"name": "name", "grade": "grade", "attempts": "attempts",
         "reached_top": "reachedTop", "clean_ascent": "cleanAscent", "falls": "falls", "hangs": "hangs",
-        "style": "style", "belay": "belay", "notes": "notes", "is_test": "isTest"}.items() if key in facts}
+        "style": "style", "belay": "belay", "notes": "notes", "is_test": "isTest", "color":"color", "description":"description"}.items() if key in facts}
     if facts.get("region") and facts.get("sector"):
         await private_hierarchy(session, user.id, facts, training)
+    if indoor and facts.get("region") and not facts.get("location_id"):
+        from app.tool_service import _area
+        area = await _area(session, {"name":facts["region"], "type":"gym"})
+        facts["location_id"] = area.id
     area_raw = {"id": facts["location_id"]} if facts.get("location_id") else None
     if facts.get("route_id"):
         raw["routeId"] = facts["route_id"]
+    if indoor and facts.get("sector"):
+        raw["zone"] = facts["sector"]
+    if indoor and facts.get("continue_attempt_id"):
+        for key in ("name", "routeId"):
+            raw.pop(key, None)
+        raw["continueAttemptId"] = facts["continue_attempt_id"]
     dto = await execute_tool(session, "append_climbing_attempt", {"user": {"id": user.id},
         "date": training.local_date.isoformat(), "area": area_raw, "sector": {"id": facts["section_id"]} if facts.get("section_id") else None, "attempt": raw}, job.id)
     dialog = await session.get(DialogState, user.id)
@@ -136,6 +157,7 @@ async def complete_facts(session, user, job, training, facts, reply, browse=Fals
     saved = await session.get(RouteAttempt, dto["attemptId"])
     await reply(session, job, "Сохранено.\n" + await card(session, saved) +
                 "\n\nХотите подробнее описать пролаз? Нажмите «✏️ Изменить», чтобы дополнить запись.",
+                ([[button("🔁 Ещё попытка", "gym:repeat:"+saved.id)], [button("🆕 Другая трасса", "gym:new")]] if indoor else []) +
                 [[button("✏️ Изменить", "am:pick:" + saved.id)],
                  [button("🧗 Текущая тренировка", "training:details:current")], [button("← Главное меню", "journal")]])
 

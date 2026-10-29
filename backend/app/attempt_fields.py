@@ -7,7 +7,8 @@ FIELDS = {"region": "Регион", "sector": "Сектор", "name": "Назв�
 
 
 def missing_fields(facts):
-    return [key for key in ("region", "sector", "name", "grade", "belay") if facts.get(key) is None or facts.get(key) == "" or
+    required = ("grade", "belay") if facts.get("indoor") else ("region", "sector", "name", "grade", "belay")
+    return [key for key in required if facts.get(key) is None or facts.get(key) == "" or
             facts.get(key) == "unknown"]
 
 

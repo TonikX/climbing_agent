@@ -80,6 +80,8 @@ async def patch_rows(session, uid, tid, version, ids, changes):
         for field in ("falls", "hangs"):
             if field in item_raw:
                 setattr(item, field, item_raw[field])
+        if any(field in values for field in ("color","description")):
+            item.route_snapshot = {**(item.route_snapshot or {}), **{field:values[field] for field in ("color","description") if field in values}}
         if catalogue_route:
             snapshot = {**(item.route_snapshot or {}), "name":catalogue_route.name,
                 "grade":catalogue_route.grade, "areaId":catalogue_area.id, "sectorId":catalogue_section.id}
@@ -343,6 +345,8 @@ async def handle(session, user, job, reply):
             ("region","Район"),("sector","Сектор"),("name","Название"),("grade","Категория"),("clean_ascent","Чистота"),("reached_top","Дошёл до конца"),
             ("style","Стиль"),("belay","Страховка"),("falls","Срывы"),("hangs","Зависания"),("notes","Комментарий"),
             ("is_test","🧪 Тестовая запись"))]
+        if training.environment == "indoor":
+            keyboard.insert(0,[button("Цвет", "am:field:"+editor_token+":color"),button("Описание", "am:field:"+editor_token+":description")])
         keyboard.insert(0, [button("🧗 Выбрать другую трассу", "am:route:"+editor_token)])
         keyboard.append([button("💬 Изменить через LLM","am:ai:"+editor_token)])
         keyboard.append([button("🗑 Удалить попытку","am:askdelete")])
@@ -367,7 +371,7 @@ async def handle(session, user, job, reply):
             await reply(session,job,"Выберите попытку заново: карточка устарела.")
             return True
         return False
-    if command != "/cancel" and (command.startswith(("stats:","training:","attempt:","profile","gear:","journal","test:")) or command.startswith("/")):
+    if command != "/cancel" and (command.startswith(("stats:","training:","attempt:","profile","gear:","journal","test:","gym:")) or command.startswith("/")):
         return False
     if command in ("am:cancel","/cancel") or dialog.created_at < now()-timedelta(minutes=5):
         await session.delete(dialog)

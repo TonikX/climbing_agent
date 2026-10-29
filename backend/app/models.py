@@ -182,6 +182,7 @@ class TrainingSession(Base):
         CheckConstraint("status IN ('active', 'completed')", name="ck_training_status"),
         CheckConstraint("environment IN ('indoor', 'outdoor', 'unknown')", name="ck_training_environment"),
         CheckConstraint("duration_minutes IS NULL OR duration_minutes > 0", name="ck_training_duration_positive"),
+        CheckConstraint("discipline IN ('rope', 'bouldering', 'mixed')", name="ck_training_discipline"),
         Index("uq_active_training_per_user", "user_id", unique=True, postgresql_where=text("status = 'active'")),
     )
     id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: new_id("training"))
@@ -192,6 +193,7 @@ class TrainingSession(Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     timezone: Mapped[str] = mapped_column(String(100))
     environment: Mapped[str] = mapped_column(String(20), default="unknown")
+    discipline: Mapped[str] = mapped_column(String(20), default="mixed", server_default="mixed")
     duration_minutes: Mapped[int | None] = mapped_column(Integer)
     physical_state: Mapped[str | None] = mapped_column(Text)
     notes: Mapped[str | None] = mapped_column(Text)

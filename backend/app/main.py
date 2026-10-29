@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 from datetime import date
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
@@ -163,10 +163,12 @@ async def list_trainings_endpoint(
     region: str | None = Query(default=None, max_length=200),
     area_id: str | None = Query(default=None, max_length=200),
     grade: str | None = Query(default=None, max_length=30),
+    environment: Literal["indoor", "outdoor"] | None = None,
+    discipline: Literal["rope", "bouldering"] | None = None,
 ) -> TrainingPage:
     from app.training_places import enrich_trainings
     rows = await list_trainings(session, user_id, include_test=include_test, cursor=cursor, limit=limit+1,
-        date_from=date_from, date_to=date_to, region=region, area_id=area_id, grade=grade)
+        date_from=date_from, date_to=date_to, region=region, area_id=area_id, grade=grade, environment=environment, discipline=discipline)
     extra = await enrich_trainings(session, rows[:limit])
     return TrainingPage(items=[TrainingResponse.model_validate({**TrainingResponse.model_validate(item).model_dump(), **extra[item.id]}) for item in rows[:limit]],
                         next_cursor=rows[limit-1].id if len(rows)>limit else None)

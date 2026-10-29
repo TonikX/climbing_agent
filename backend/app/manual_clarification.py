@@ -27,6 +27,10 @@ async def advance(session, user, job, training, facts, reply):
             facts[key] = defaults[key]
     prompts = {"region": "Введите район.", "sector": "Введите сектор.",
                "name": "Введите название трассы.", "grade": "Введите категорию, например 6A или 6B/6B+."}
+    if getattr(training,"environment","unknown") == "indoor":
+        facts["indoor"] = True
+        if getattr(training,"discipline","mixed") == "bouldering":
+            facts.setdefault("belay", "bouldering")
     from app.attempt_fields import missing_fields
     for field in missing_fields(facts):
         if field not in prompts:

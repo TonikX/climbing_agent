@@ -13,13 +13,35 @@ from pydantic import ValidationError
 async def handle(session, user, job, reply) -> bool:
     command = job.payload["command"]
     dialog = await session.get(DialogState, user.id)
-    if command in ("attempt:ai", "attempt:help", "/attempt"):
+    if command.startswith("gym:repeat:"):
+        from app.models import RouteAttempt
+        from app.attempt_management import dialog_set
+        training = await _active(session,user.id)
+        source = await session.get(RouteAttempt,command.removeprefix("gym:repeat:"))
+        if not training or training.environment != "indoor" or not source or source.training_id != training.id:
+            await reply(session,job,"Эта кнопка не относится к текущей тренировке на скалодроме.")
+            return True
+        snapshot = source.route_snapshot or {}
+        facts = {"indoor":True,"grade":snapshot.get("grade"),"belay":source.belay,"continue_attempt_id":source.id}
+        await dialog_set(session,user.id,"attempt_missing",dict(form="attempt_capture",training_id=training.id,token=job.id,facts=facts))
+        await reply(session,job,"Ещё попытка: "+str(snapshot.get("name") or "Трасса")+". Опишите новый результат текстом или голосом. Например: «Долез чисто» или «Не долез». /cancel — отмена.")
+        return True
+    if command in ("attempt:ai", "attempt:help", "/attempt", "gym:new"):
         if dialog and command != "attempt:help":
             await session.delete(dialog)
             await session.flush()
         active = await _active(session, user.id)
         if not active:
             await reply(session, job, "Сначала начните тренировку.", menu(False))
+        elif active.environment == "indoor":
+            await reply(session,job,
+                ("Категория и результат текстом или голосом: «6b, флэш, верхняя». Название и номер не нужны. "
+                 "Повторы записывайте кнопкой «Ещё попытка»." if command != "attempt:help" else
+                "Запишите текстом или голосом: «Красная 6b, с зависанием, верхняя» или «6a, флэш». "
+                "Название и номер не нужны: бот создаст обозначение внутри тренировки. Цвет, зона и описание — по желанию. "
+                "При боулдеринге страховку бот знает из режима тренировки. Для верёвки укажите нижнюю, верхнюю или автостраховку. "
+                "Повтор на той же трассе записывайте через «Ещё попытка»; «Другая трасса» начинает новую запись."),
+                [[button("📖 Подробная инструкция","attempt:help")], [button("✍️ Заполнить вручную","attempt:form")], [button("🧗 Текущая тренировка","training:details:current")]])
         elif command != "attempt:help":
             await reply(session, job,
                 "Отправьте текст или голосовое: «Гейкбаири, Кебап, Engesh 6a, нижняя страховка».\n"
@@ -74,6 +96,10 @@ async def handle(session, user, job, reply) -> bool:
         if dialog:
             await session.delete(dialog)
             await session.flush()
+        if active.environment == "indoor":
+            from app.manual_clarification import advance
+            await advance(session,user,job,active,{"indoor":True},reply)
+            return True
         session.add(DialogState(user_id=user.id, state="name", data={"training_id": active.id}))
         await reply(session, job, "Введите название трассы. /cancel — отменить форму.")
         return True

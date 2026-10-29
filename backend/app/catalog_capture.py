@@ -161,7 +161,7 @@ async def handle(session, user, job, reply):
     opening = command in ("catalog:choose", "training:location", "training:location:change")
     selection = dialog.data.get("selection", {}) if dialog else {}
     editing = dialog and dialog.state == "catalog_choice" and job.lane == "fast" and not command.startswith((
-        "/", "stats:", "training:", "attempt:", "am:", "tr:", "trainings:", "trainings-test:", "test:", "gear:", "catalog:", "rs:")) and command not in ("journal", "profile")
+        "/", "stats:", "training:", "attempt:", "am:", "tr:", "trainings:", "trainings-test:", "test:", "gear:", "catalog:", "rs:", "gym:")) and command not in ("journal", "profile")
     if not (callback or opening or editing or command == "catalog:manual"):
         return False
     training = await _active(session, user.id)

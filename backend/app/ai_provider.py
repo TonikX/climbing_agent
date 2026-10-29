@@ -73,6 +73,8 @@ async def interpret(payload: dict, bot: Bot, check_lease=None) -> tuple[Intent, 
             "Convert requested time ranges using the supplied user-local date, Monday weeks. "
             "Do not write any response prose apart from a clarify question.")
         # Bounded, user-owned context only; no shared history or foreign records.
+        instructions += "\nTraining environment: " + payload.get("training_environment", "unknown") + "; discipline: " + payload.get("training_discipline", "mixed")
+        instructions += " For statistics requests extract environment=indoor/outdoor and discipline=rope/bouldering only when explicitly requested. For indoor climbing only grade and belay are required (bouldering discipline supplies belay automatically). Never invent a route name, region or sector. Extract color and description separately; a color is not a route name. Only explicit 'ещё попытка на этой/той же' continues a route; otherwise treat it as a new route even when color and grade match."
         instructions += "\nLocal date: " + payload.get("local_date", "unknown")
         instructions += "\nSelected training available: " + str(bool(payload.get("selected_training")))
         instructions += "\nSelected attempt count: " + str(len(payload.get("selected_attempts", [])))

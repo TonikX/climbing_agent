@@ -81,6 +81,10 @@ export type Attempt = {
     grade?: string;
     areaId?: string;
     sectorId?: string;
+    anonymous?: boolean;
+    zone?: string | null;
+    color?: string | null;
+    description?: string | null;
   };
 };
 export type Training = {
@@ -90,6 +94,7 @@ export type Training = {
   local_date: string;
   status: string;
   environment: string;
+  discipline?: "rope" | "bouldering" | "mixed";
   duration_minutes: number | null;
   notes: string | null;
   attempts: Attempt[];
@@ -108,6 +113,8 @@ export type Filters = {
   grade: string;
   region: string;
   areaId: string;
+  environment?: string;
+  discipline?: string;
 };
 export class ApiError extends Error {
   constructor(public status: number) {
@@ -185,6 +192,8 @@ export function query(f: Filters) {
   const q = new URLSearchParams();
   if (f.from) q.set("date_from", f.from);
   if (f.to) q.set("date_to", f.to);
+  if (f.environment) q.set("environment", f.environment);
+  if (f.discipline) q.set("discipline", f.discipline);
   if (f.grade) q.set("grade", f.grade);
   if (f.region) q.set("region", f.region);
   if (f.areaId) q.set("area_id", f.areaId);

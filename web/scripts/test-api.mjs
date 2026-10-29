@@ -332,7 +332,7 @@ test("all-time requests omit date bounds and preserve other filters", async () =
     return new Response(JSON.stringify({ grades: [], periods: [], items: [], next_cursor: null }));
   };
   try {
-    const filters = { from: "", to: "", grade: "6A", region: "Region", areaId: "area" };
+    const filters = { from: "", to: "", grade: "6A", region: "Region", areaId: "area", environment: "indoor", discipline: "bouldering" };
     const signal = new AbortController().signal;
     await api.dashboard(filters, signal);
     await api.trainingPage(filters, null, signal);
@@ -344,6 +344,8 @@ test("all-time requests omit date bounds and preserve other filters", async () =
       assert.equal(q.get("grade"), "6A");
       assert.equal(q.get("region"), "Region");
       assert.equal(q.get("area_id"), "area");
+      assert.equal(q.get("environment"), "indoor");
+      assert.equal(q.get("discipline"), "bouldering");
     }
   } finally { globalThis.fetch = original; }
 });

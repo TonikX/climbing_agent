@@ -167,6 +167,9 @@ async def claim(session, lane: str, worker_id: str):
         from zoneinfo import ZoneInfo
         item.payload = {**item.payload, "local_date": datetime.now(ZoneInfo(user.timezone)).date().isoformat()}
         await set_user_context(session, user.id)
+        training = await session.get(TrainingSession,item.training_id) if item.training_id else None
+        if training:
+            item.payload = {**item.payload,"training_environment":training.environment,"training_discipline":training.discipline}
         from app.attempt_capture import valid_draft
         dialog = await session.get(DialogState, user.id)
         if valid_draft(dialog, item.training_id):
@@ -180,8 +183,9 @@ async def claim(session, lane: str, worker_id: str):
             snapshot = previous.route_snapshot or {}
             area = await session.get(Location, snapshot["areaId"]) if snapshot.get("areaId") else None
             sector = await session.get(Section, snapshot["sectorId"]) if snapshot.get("sectorId") else None
-            item.payload = {**item.payload, "last_route": {"name": snapshot.get("name"), "grade": snapshot.get("grade"),
-                "region": area.name if area else None, "sector": sector.name if sector else None}}
+            item.payload = {**item.payload, "last_route": {"id":previous.id,"name": snapshot.get("name"), "grade": snapshot.get("grade"),
+                "region": area.name if area else None, "sector": sector.name if sector else None,
+                "belay":previous.belay, "color":snapshot.get("color"), "description":snapshot.get("description")}}
         queued = await session.scalar(select(func.count(Job.id)).where(Job.user_id == item.user_id,
                    Job.lane == "ai", Job.status.in_(["pending", "processing"])))
         try:

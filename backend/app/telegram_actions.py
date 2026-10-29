@@ -155,15 +155,32 @@ async def complete(session, job: Job, intent: Intent | None = None, tokens: int 
             for i, chunk in enumerate(attempts(dto)):
                 await reply(session, job, chunk, [[button("✏️ Изменить попытку", "attempts:last:0")],
                              [button("← Статистика", "stats:menu")]], f":{i}")
-    elif command in ("training:start", "/training"):
+    elif command in ("training:start", "/training") or command.startswith("training:start:"):
         if await _active(session, user.id):
             await reply(session, job, "Тренировка уже начата.", menu(True))
+        elif command in ("training:start", "/training"):
+            await reply(session, job, "Где будет тренировка?", [
+                [button("🏔 Скалы", "training:start:outdoor")],
+                [button("🧗 Скалодром", "training:start:indoor")]])
+        elif command == "training:start:indoor":
+            await reply(session, job, "Выберите дисциплину на скалодроме:", [
+                [button("🧗 Трудность", "training:start:rope")],
+                [button("🪨 Боулдеринг", "training:start:bouldering")],
+                [button("🔀 Смешанная", "training:start:mixed")],
+                [button("← Выбор места", "training:start")]])
         else:
-            await execute_tool(session, "start_climbing_training", {**identity, "startedAt": now().isoformat()}, job.id)
+            mode = command.rsplit(":",1)[1]
+            if mode not in ("outdoor","rope","bouldering","mixed"):
+                raise HTTPException(422,"Unknown training mode")
+            indoor = mode != "outdoor"
+            await execute_tool(session, "start_climbing_training", {**identity, "startedAt": now().isoformat(),
+                "environment":"indoor" if indoor else "outdoor", "discipline":mode if indoor else "rope"}, job.id)
             await reply(session, job, "🧗 Тренировка начата!", reply_menu(True, admin=user.role == "admin"))
             await reply(session, job,
-                "Отправьте текст или голосовое: «Гейкбаири, Кебап, Engesh 6a, нижняя страховка».\n"
-                "Нужны район, сектор, трасса, категория и страховка. Известные данные бот возьмёт из БД, недостающие — уточнит.",
+                ("Отправьте категорию и результат: «6b, флэш, верхняя». Название, цвет, зона и описание необязательны. "
+                 "Для боулдеринга страховку указывать не нужно. После записи доступны «Ещё попытка» и «Другая трасса»." if indoor else
+                 "Отправьте текст или голосовое: «Гейкбаири, Кебап, Engesh 6a, нижняя страховка».\n"
+                 "Нужны район, сектор, трасса, категория и страховка. Недостающие данные бот уточнит."),
                 [[button("📖 Как записать пролаз", "attempt:help")]], suffix=":help")
     elif command in ("training:finish", "training:finish:cancel", "/finish"):
         pending = list((await session.scalars(select(Job).where(Job.user_id == user.id, Job.id != job.id,
@@ -251,7 +268,7 @@ async def complete(session, job: Job, intent: Intent | None = None, tokens: int 
         await reply(session, job, f"Следующая страница: /requests {items[-1].id}" if len(items) == 10 else "Конец списка.")
     elif job.lane == "ai" and intent:
         if intent.kind == "statistics":
-            filters = {**identity, "scope": intent.scope, "grade": intent.grade,
+            filters = {**identity, "scope": intent.scope, "grade": intent.grade, "environment":intent.environment, "discipline":intent.discipline,
                        "dateFrom": intent.date_from.isoformat() if intent.date_from else None,
                        "dateTo": intent.date_to.isoformat() if intent.date_to else None}
             dto = await TrainingService.current(session, identity) if intent.scope == "current" else await StatisticsService.read(session, filters)

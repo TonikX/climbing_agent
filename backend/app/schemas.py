@@ -53,6 +53,7 @@ class TrainingCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     date: date
     environment: Literal["indoor", "outdoor", "unknown"] = "unknown"
+    discipline: Literal["rope", "bouldering", "mixed"] = "mixed"
     notes: str | None = None
     location_id: str | None = None
     section_id: str | None = None
@@ -70,6 +71,10 @@ class AttemptCreate(BaseModel):
     _route_name = field_validator("name", mode="before")(route_name)
     model_config = ConfigDict(extra="forbid")
     route_id: str | None = None
+    continue_attempt_id: str | None = None
+    zone: str | None = Field(default=None, max_length=200)
+    color: str | None = Field(default=None, max_length=100)
+    description: str | None = Field(default=None, max_length=300)
     name: str | None = None
     grade: str | None = None
     section_id: str | None = None
@@ -81,7 +86,7 @@ class AttemptCreate(BaseModel):
     falls: int | None = Field(default=None, ge=0)
     hangs: int | None = Field(default=None, ge=0)
     style: Literal["onsight", "flash", "redpoint", "with_falls", "with_hangs", "not_reached", "unknown"] = "unknown"
-    belay: Literal["lead", "top_rope", "auto_belay", "bouldering"]
+    belay: Literal["lead", "top_rope", "auto_belay", "bouldering"] | None = None
     feel: Literal["easy", "comfortable", "limit", "unknown"] = "unknown"
     notes: str | None = None
     is_test: bool = False
@@ -136,6 +141,7 @@ class TrainingResponse(BaseModel):
     status: str
     local_date: date
     environment: str
+    discipline: str = "mixed"
     duration_minutes: int | None
     physical_state: str | None
     notes: str | None

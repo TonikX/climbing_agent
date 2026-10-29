@@ -31,7 +31,8 @@ export function TrainingControls({
       day: "2-digit",
     }).format(new Date()),
   );
-  const [environment, setEnvironment] = useState("outdoor");
+  const [environment, setEnvironment] = useState("");
+  const [discipline, setDiscipline] = useState("rope");
   const [retry, setRetry] = useState(0);
   const modal = useRef<HTMLDialogElement>(null);
   const locked = useRef(false);
@@ -62,7 +63,7 @@ export function TrainingControls({
   }, [mode]);
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (locked.current) return;
+    if (locked.current || (mode === "start" && !environment)) return;
     locked.current = true;
     setSaving(true);
     setError("");
@@ -70,7 +71,7 @@ export function TrainingControls({
       mode === "start"
         ? "/trainings"
         : `/trainings/${encodeURIComponent(active!.id)}/finish`;
-    const body = mode === "start" ? { date, environment } : {};
+    const body = mode === "start" ? { date, environment, discipline } : {};
     const fingerprint = path + JSON.stringify(body);
     if (!keys.current.has(fingerprint))
       keys.current.set(fingerprint, crypto.randomUUID());
@@ -82,6 +83,7 @@ export function TrainingControls({
                 ...fixtures.trainings[0],
                 id: "demo-current",
                 local_date: date,
+                environment, discipline: discipline as Training["discipline"],
                 status: "active",
                 attempts: [],
               }
@@ -143,6 +145,7 @@ export function TrainingControls({
               disabled={saving || !!error || (!demo && !csrf)}
               onClick={() => {
                 keys.current.clear();
+                setEnvironment("");
                 setMode("start");
               }}
             >
@@ -178,6 +181,12 @@ export function TrainingControls({
             </h2>
             {mode === "start" ? (
               <>
+                <p>Где будет тренировка?</p>
+                <div className="training-buttons" aria-label="Место тренировки">
+                  <button type="button" aria-pressed={environment === "outdoor"} className={environment === "outdoor" ? "training-primary" : ""} disabled={saving} onClick={() => setEnvironment("outdoor")}>Скалы</button>
+                  <button type="button" aria-pressed={environment === "indoor"} className={environment === "indoor" ? "training-primary" : ""} disabled={saving} onClick={() => setEnvironment("indoor")}>Скалодром</button>
+                </div>
+                {environment && <>
                 <p>
                   Тренировка появится в журнале сразу. Пролазы можно добавить
                   позже на сайте или через бота.
@@ -192,17 +201,10 @@ export function TrainingControls({
                     onChange={(e) => setDate(e.target.value)}
                   />
                 </label>
-                <label>
-                  Место
-                  <select
-                    value={environment}
-                    disabled={saving}
-                    onChange={(e) => setEnvironment(e.target.value)}
-                  >
-                    <option value="outdoor">Скалы</option>
-                    <option value="indoor">Скалодром</option>
-                  </select>
-                </label>
+                {environment === "indoor" && <label>Дисциплина<select value={discipline} onChange={e => setDiscipline(e.target.value)} disabled={saving}>
+                  <option value="rope">Трудность</option><option value="bouldering">Боулдеринг</option><option value="mixed">Смешанная</option>
+                </select></label>}
+                </>}
               </>
             ) : (
               <p>
@@ -228,7 +230,7 @@ export function TrainingControls({
               </button>
               <button
                 className="training-primary"
-                disabled={saving}
+                disabled={saving || (mode === "start" && !environment)}
                 type="submit"
               >
                 {saving

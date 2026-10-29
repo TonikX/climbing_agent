@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { X, Check, Search } from "lucide-react";
-import { activeTraining, request, type Training } from "./api";
+import { activeTraining, request, type Training, type Attempt } from "./api";
 import "./attempt-form.css";
 
 export type Entry = {
@@ -169,12 +169,14 @@ export function AttemptForm({
   csrf,
   demo,
   timezone,
+  repeat,
   onClose,
   onSaved,
 }: {
   csrf: string;
   demo: boolean;
   timezone?: string;
+  repeat?: Attempt | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -187,17 +189,25 @@ export function AttemptForm({
   const [area, setArea] = useState<Entry>(empty);
   const [sector, setSector] = useState<Entry>(empty);
   const [route, setRoute] = useState<Entry>(empty);
-  const [grade, setGrade] = useState("");
+  const [grade, setGrade] = useState(repeat?.route_snapshot.grade ?? "");
   const [top, setTop] = useState("");
   const [clean, setClean] = useState("");
-  const [style, setStyle] = useState("");
-  const [belay, setBelay] = useState("");
+  const [style, setStyle] = useState("unknown");
+  const [belay, setBelay] = useState(repeat?.belay ?? "");
   const [attempts, setAttempts] = useState("1");
   const [falls, setFalls] = useState("");
   const [hangs, setHangs] = useState("");
   const [notes, setNotes] = useState("");
   const [test, setTest] = useState(false);
   const [environment, setEnvironment] = useState("outdoor");
+  const [discipline, setDiscipline] = useState("rope");
+  const [color, setColor] = useState("");
+  const [description, setDescription] = useState("");
+  const [continuing, setContinuing] = useState<string | null>(repeat?.id ?? null);
+  const [savedAttempt, setSavedAttempt] = useState<Attempt | null>(null);
+  const indoor = (training?.environment ?? environment) === "indoor";
+  const bouldering = indoor && (training?.discipline ?? discipline) === "bouldering";
+  useEffect(() => { if (bouldering) setBelay("bouldering"); }, [bouldering]);
   const [date, setDate] = useState(() =>
     new Intl.DateTimeFormat("en-CA", {
       timeZone: timezone || "Europe/Moscow",
@@ -208,6 +218,7 @@ export function AttemptForm({
   );
   const keys = useRef(new Map<string, string>());
   const pending = useRef(false);
+  const demoRouteNumber = useRef(0);
   const hierarchy = useRef(0);
   useEffect(() => {
     dialog.current?.showModal();
@@ -282,15 +293,20 @@ export function AttemptForm({
       return;
     }
     if (
-      !area.name.trim() ||
-      !sector.name.trim() ||
-      !route.name.trim() ||
-      !grade.trim()
+      (!indoor && (!area.name.trim() || !sector.name.trim() || !route.name.trim())) || !grade.trim()
     ) {
       setError("Укажите район, сектор, трассу и категорию.");
       return;
     }
     if (demo) {
+      const snapshot = continuing && savedAttempt ? savedAttempt.route_snapshot : {
+        name: route.name || `Трасса ${++demoRouteNumber.current}`, grade,
+        anonymous: !route.name, color, description,
+      };
+      setSavedAttempt({id: crypto.randomUUID(), sequence:1, attempts:Number(attempts),
+        reached_top:top === "" ? null : top === "true", clean_ascent:clean === "" ? null : clean === "true",
+        style, belay, falls:falls === "" ? null : Number(falls), hangs:hangs === "" ? null : Number(hangs),
+        notes:notes || null, is_test:test, route_snapshot:snapshot});
       setSaved(true);
       return;
     }
@@ -298,19 +314,21 @@ export function AttemptForm({
     setBusy(true);
     setError("");
     try {
-      await write("/web-attempts", {
+      const result = await write<{trainingId: string; attempt: Attempt}>("/web-attempts", {
         date,
-        environment,
+        environment, discipline,
+        continue_attempt_id: continuing,
+        color: color.trim() || null, description: description.trim() || null,
         training_id: training?.id || null,
         location_id: area.id || null,
         section_id: sector.id || null,
         region: area.name.trim(),
         sector: sector.name.trim(),
         route_id: route.id || null,
-        name: route.name.trim(),
+        name: route.name.trim() || null,
         grade: grade.trim(),
-        reached_top: top === "true",
-        clean_ascent: clean === "true",
+        ...(top !== "" ? {reached_top: top === "true"} : {}),
+        ...(clean !== "" ? {clean_ascent: clean === "true"} : {}),
         style,
         belay,
         attempts: Number(attempts),
@@ -319,6 +337,8 @@ export function AttemptForm({
         notes: notes.trim() || null,
         is_test: test,
       });
+      setSavedAttempt(result.attempt);
+      setTraining(await request<Training>(`/trainings/${encodeURIComponent(result.trainingId)}`));
       setSaved(true);
     } catch (e) {
       setError((e as Error).message);
@@ -326,6 +346,12 @@ export function AttemptForm({
       pending.current = false;
       setBusy(false);
     }
+  }
+  function nextGymAttempt(same: boolean) {
+    setContinuing(same ? (savedAttempt?.id ?? continuing) : null);
+    setRoute(empty); setStyle("unknown"); setTop(""); setClean(""); setFalls(""); setHangs(""); setNotes(""); setAttempts("1");
+    if (!same) { setGrade(""); setColor(""); setDescription(""); }
+    setSaved(false); setError("");
   }
   return (
     <dialog
@@ -357,13 +383,17 @@ export function AttemptForm({
         <div className="capture-success">
           <Check size={40} />
           <h3>
-            {route.name} · {grade}
+            {savedAttempt?.route_snapshot.name || route.name || "Безымянная трасса"} · {grade}
           </h3>
           <p>
             {demo
               ? "Это демонстрация. Данные не отправлялись на сервер."
               : "Запись сохранена в вашем журнале. Она также доступна в Telegram-боте."}
           </p>
+          {indoor && <div className="training-buttons">
+            <button type="button" onClick={() => nextGymAttempt(true)}>Ещё попытка</button>
+            <button type="button" onClick={() => nextGymAttempt(false)}>Другая трасса</button>
+          </div>}
           <button className="capture-submit" onClick={demo ? onClose : onSaved}>
             Вернуться в журнал
           </button>
@@ -417,14 +447,21 @@ export function AttemptForm({
                         <option value="indoor">Скалодром</option>
                       </select>
                     </label>
+                    {environment === "indoor" && <label>Дисциплина<select value={discipline} onChange={e=>setDiscipline(e.target.value)}>
+                      <option value="rope">Трудность</option><option value="bouldering">Боулдеринг</option><option value="mixed">Смешанная</option>
+                    </select></label>}
                   </div>
                 </>
               )}
             </div>
+            {indoor && <p>Название и номер не обязательны. Каждая новая запись — другая трасса. Для повторной попытки используйте «Ещё попытка».</p>}
+            {continuing && <p>Повторная попытка на выбранной трассе. Её категория и страховка сохраняются.</p>}
             <h3>Трасса</h3>
             <div className="capture-grid">
+              {!continuing && <>
               <CatalogField
-                title="Район"
+                title={indoor ? "Скалодром" : "Район"}
+                required={!indoor && !continuing}
                 kind="locations"
                 value={area}
                 demo={demo}
@@ -436,7 +473,8 @@ export function AttemptForm({
                 }}
               />
               <CatalogField
-                title="Сектор"
+                title={indoor ? "Зона / зал" : "Сектор"}
+                required={!indoor && !continuing}
                 kind="sections"
                 value={sector}
                 parent={area.id}
@@ -449,15 +487,18 @@ export function AttemptForm({
               />
               <CatalogField
                 title="Название трассы"
+                required={!indoor && !continuing}
                 kind="routes"
                 value={route}
                 parent={sector.id}
                 demo={demo}
                 onChange={chooseRoute}
               />
+              </>}
               <label>
                 Категория *
                 <input
+                  disabled={!!continuing}
                   required
                   maxLength={30}
                   placeholder="Например, 6a+ или 6B/6B+"
@@ -466,12 +507,15 @@ export function AttemptForm({
                 />
               </label>
             </div>
+            {indoor && <div className="capture-grid">
+              <label>Цвет (необязательно)<input maxLength={100} value={color} onChange={e => setColor(e.target.value)} /></label>
+              <label>Описание / расположение<input maxLength={300} value={description} onChange={e => setDescription(e.target.value)} placeholder="Например, справа от арки" /></label>
+            </div>}
             <h3>Результат</h3>
             <div className="capture-grid">
               <label>
-                Дошёл до конца *
+                Дошёл до конца
                 <select
-                  required
                   value={top}
                   onChange={(e) => {
                     const value = e.target.value;
@@ -488,9 +532,8 @@ export function AttemptForm({
                 </select>
               </label>
               <label>
-                Пролез чисто *
+                Пролез чисто
                 <select
-                  required
                   value={clean}
                   onChange={(e) => {
                     setClean(e.target.value);
@@ -505,9 +548,8 @@ export function AttemptForm({
                 </select>
               </label>
               <label>
-                Стиль *
+                Стиль
                 <select
-                  required
                   value={style}
                   onChange={(e) => {
                     const value = e.target.value;
@@ -533,6 +575,7 @@ export function AttemptForm({
                 Тип страховки *
                 <select
                   required
+                  disabled={bouldering}
                   value={belay}
                   onChange={(e) => setBelay(e.target.value)}
                 >
@@ -554,7 +597,7 @@ export function AttemptForm({
                 ["Попыток *", attempts, setAttempts, 1, 100],
                 ["Срывов", falls, setFalls, 0, 1000],
                 ["Зависаний", hangs, setHangs, 0, 1000],
-              ].map(([label, value, setter, min, max]) => (
+              ].filter(([label]) => belay !== "bouldering" || label === "Попыток *").map(([label, value, setter, min, max]) => (
                 <label key={String(label)}>
                   {String(label)}
                   <input
