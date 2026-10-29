@@ -1,5 +1,5 @@
 """Place filters use each attempt's saved area, falling back to the training place."""
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, case, func, select
 
 from app.models import Location, RouteAttempt, Section, TrainingSession
 from app.grades import normalize_grade
@@ -10,8 +10,22 @@ def attempt_area():
                          TrainingSession.primary_location_id)
 
 
-def attempt_filters(*, region=None, area_id=None, grade=None, include_test=False):
+def attempt_environment():
+    """Use an explicit training mode, otherwise infer from the saved location."""
+    location_type = select(Location.type).where(Location.id == attempt_area()).correlate(
+        RouteAttempt, TrainingSession).scalar_subquery()
+    return case(
+        (TrainingSession.environment.in_(("indoor", "outdoor")), TrainingSession.environment),
+        (location_type == "outdoor", "outdoor"),
+        (location_type == "gym", "indoor"),
+        else_="unknown",
+    )
+
+
+def attempt_filters(*, region=None, area_id=None, grade=None, include_test=False, environment=None):
     conditions = [] if include_test else [RouteAttempt.is_test.is_(False)]
+    if environment:
+        conditions.append(attempt_environment() == environment)
     if region or area_id:
         areas = select(Location.id)
         if region:

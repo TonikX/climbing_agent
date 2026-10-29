@@ -62,10 +62,9 @@ async def ascents(session, user_id, *, date_from=None, date_to=None, grade=None,
     start, end = _date(date_from) if date_from else None, _date(date_to) if date_to else None
     if start and end and start > end:
         raise HTTPException(422, "date_from must not be after date_to")
-    rows = await _statistics_rows(session, user_id, start, end, region=region, area_id=area_id)
+    rows = await _statistics_rows(session, user_id, start, end, region=region, area_id=area_id, environment=environment)
     selected_grade = _grade_key(grade) if grade != "Без категории" else None
     rows = [(t, a) for t, a in rows if _historical_grade(a) == selected_grade
-            and (not environment or t.environment == environment)
             and (not discipline or (a.belay == "bouldering") == (discipline == "bouldering"))]
     trainings = {a.id: t for t, a in rows}
     groups = [g for g in route_groups([a for _, a in rows])

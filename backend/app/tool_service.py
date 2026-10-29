@@ -749,7 +749,7 @@ async def _set_test_mode(session: AsyncSession, p: dict[str, Any]) -> dict[str, 
 
 
 async def _statistics_rows(session: AsyncSession, user_id: str, start: date | None,
-                           end: date | None, *, region=None, area_id=None) -> list[tuple[TrainingSession, RouteAttempt]]:
+                           end: date | None, *, region=None, area_id=None, environment=None) -> list[tuple[TrainingSession, RouteAttempt]]:
     query = select(TrainingSession).options(
         selectinload(TrainingSession.attempts).selectinload(RouteAttempt.route)).where(
         TrainingSession.user_id == user_id)
@@ -757,12 +757,12 @@ async def _statistics_rows(session: AsyncSession, user_id: str, start: date | No
     if end: query = query.where(TrainingSession.local_date <= end)
     trainings = list((await session.scalars(query)).unique().all())
     matching = None
-    if (region or area_id) and trainings:
+    if (region or area_id or environment) and trainings:
         from app.training_places import attempt_filters
         matching = set((await session.scalars(select(RouteAttempt.id).join(TrainingSession).where(
             TrainingSession.user_id == user_id,
             TrainingSession.id.in_([item.id for item in trainings]),
-            attempt_filters(region=region, area_id=area_id)))).all())
+            attempt_filters(region=region, area_id=area_id, environment=environment)))).all())
     return [(training, attempt) for training in trainings for attempt in training.attempts
             if not attempt.is_test and (matching is None or attempt.id in matching)]
 
@@ -776,7 +776,6 @@ def _filter_statistics_rows(rows, p: dict[str, Any]):
         return (not p.get("routeId") or attempt.route_id == p["routeId"]) and \
                (not route_name or route_name in name) and (not grade or grade == category)
     return [(training, attempt) for training, attempt in rows if matches(attempt)
-            and (not p.get("environment") or training.environment == p["environment"])
             and (not p.get("discipline") or (attempt.belay == "bouldering") == (p["discipline"] == "bouldering"))]
 
 
@@ -820,7 +819,7 @@ async def _statistics(session: AsyncSession, p: dict[str, Any]) -> dict[str, Any
         if p.get("detail") == "full":
             result["training"]["routes"] = _route_groups(training, attempts)
         return result
-    places = {"region": p.get("region"), "area_id": p.get("areaId")}
+    places = {"region": p.get("region"), "area_id": p.get("areaId"), "environment": p.get("environment")}
     rows = _filter_statistics_rows(await _statistics_rows(session, user.id, start, end, **places), p)
     attempts = [attempt for _, attempt in rows]
     result = {"scope": scope, "dateFrom": start.isoformat() if start else None,

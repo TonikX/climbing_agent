@@ -123,3 +123,17 @@ class GymTrainingTest(unittest.IsolatedAsyncioTestCase):
         for grade,expected in (("6A",0),("6B",1)):
             r=await self.client.get(f"/api/v1/trainings?grade={grade}&discipline=bouldering",headers=h)
             self.assertEqual(len(r.json()["items"]),expected)
+
+    async def test_legacy_unknown_environment_uses_saved_location(self):
+        from sqlalchemy import update
+        h,tid=await self.start(environment="outdoor")
+        r=await self.client.post("/api/v1/web-attempts",headers=h,json=dict(training_id=tid,date="2026-10-29",region="Район",sector="Сектор",name="Трасса",grade="6A",belay="lead"))
+        self.assertEqual(r.status_code,201,r.text)
+        await self.conn.execute(update(TrainingSession).where(TrainingSession.id==tid).values(environment="unknown"))
+        for env,expected in (("outdoor",1),("indoor",0)):
+            r=await self.client.get(f"/api/v1/statistics/all?environment={env}",headers=h)
+            self.assertEqual(r.json()["routesCount"],expected,r.text)
+            r=await self.client.get(f"/api/v1/trainings?environment={env}",headers=h)
+            self.assertEqual(len(r.json()["items"]),expected,r.text)
+            r=await self.client.get(f"/api/v1/statistics/grade-ascents?grade=6A&environment={env}",headers=h)
+            self.assertEqual(len(r.json()["items"]),expected,r.text)

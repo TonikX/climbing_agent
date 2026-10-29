@@ -73,18 +73,16 @@ async def list_trainings(
     area_id: str | None = None, grade: str | None = None, environment: str | None = None, discipline: str | None = None,
 ) -> list[TrainingSession]:
     query = select(TrainingSession).options(selectinload(TrainingSession.attempts))
-    if environment:
-        query = query.where(TrainingSession.environment == environment)
     if date_from and date_to and date_from > date_to:
         raise HTTPException(422, "date_from must not be after date_to")
     if date_from:
         query = query.where(TrainingSession.local_date >= date_from)
     if date_to:
         query = query.where(TrainingSession.local_date <= date_to)
-    if region or area_id or grade or discipline:
+    if region or area_id or grade or discipline or environment:
         from app.training_places import attempt_filters
         matching = select(RouteAttempt.id).where(RouteAttempt.training_id == TrainingSession.id,
-            attempt_filters(region=region, area_id=area_id, grade=grade, include_test=include_test))
+            attempt_filters(region=region, area_id=area_id, grade=grade, include_test=include_test, environment=environment))
         if discipline:
             matching = matching.where(RouteAttempt.belay == "bouldering" if discipline == "bouldering" else RouteAttempt.belay != "bouldering")
         query = query.where(matching.correlate(TrainingSession).exists())
