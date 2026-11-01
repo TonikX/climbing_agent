@@ -9,7 +9,7 @@ export function BelaySummary({
 }) {
   return (
     <section
-      className="belay-summary panel"
+      className="belay-summary panel card"
       aria-label="Трассы и пролазы по страховке"
     >
       <div className="section-heading">
@@ -41,7 +41,7 @@ export function BelaySummary({
             const routes = summary?.reachedByBelay?.[key];
             const ascents = summary?.ascentsByBelay?.[key];
             return (
-              <article key={key} className="belay-summary-card">
+              <article key={key} className="belay-summary-card card">
                 <span>{title}</span>
                 <strong>
                   {ascents?.total ?? "—"}

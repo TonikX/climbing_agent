@@ -38,6 +38,7 @@ import {
 } from "./api";
 import * as demo from "./demo";
 import { readStatisticsView, type StatisticsView } from "./statistics-view";
+import "bootstrap/dist/css/bootstrap.min.css";
 import "./style.css";
 import { Pyramid } from "./Pyramid";
 import { AttemptForm } from "./AttemptForm";
@@ -45,6 +46,9 @@ import { BelaySummary } from "./BelaySummary";
 import { TrainingControls } from "./TrainingControls";
 import { TrainingEdit } from "./TrainingEdit";
 import { AttemptEdit } from "./AttemptEdit";
+import "./bootstrap-theme.css";
+import { ThemeToggle } from "./ThemeToggle";
+import "./themes.css";
 type Page = "overview" | "trainings" | "profile";
 const navigation = [
   { id: "overview", label: "Обзор", icon: LayoutDashboard },
@@ -117,8 +121,14 @@ function App() {
     discipline: params.get("discipline") || "",
   });
   const [preset, setPreset] = useState(
-    params.has("from") && params.get("from") === "" && params.has("to") && params.get("to") === ""
-      ? "all" : params.has("from") || params.has("to") ? "custom" : "month",
+    params.has("from") &&
+      params.get("from") === "" &&
+      params.has("to") &&
+      params.get("to") === ""
+      ? "all"
+      : params.has("from") || params.has("to")
+        ? "custom"
+        : "month",
   );
   const [mobile, setMobile] = useState(false);
   const [selected, setSelected] = useState<Training | null>(null);
@@ -167,8 +177,8 @@ function App() {
     if (filters.grade) q.set("grade", filters.grade);
     if (filters.region) q.set("region", filters.region);
     if (filters.areaId) q.set("area_id", filters.areaId);
-    if (filters.environment) q.set("environment",filters.environment);
-    if (filters.discipline) q.set("discipline",filters.discipline);
+    if (filters.environment) q.set("environment", filters.environment);
+    if (filters.discipline) q.set("discipline", filters.discipline);
     q.set("view", statisticsView);
     history.replaceState(null, "", "?" + q);
   }, [page, filters, isDemo, statisticsView]);
@@ -255,7 +265,9 @@ function App() {
     setEditingAttempt(null);
     setSelected(updated);
     if (isDemo) {
-      setTrainings((items) => items.map((t) => t.id === updated.id ? updated : t));
+      setTrainings((items) =>
+        items.map((t) => (t.id === updated.id ? updated : t)),
+      );
     } else {
       reopenTraining.current = updated;
       setRetry((v) => v + 1);
@@ -317,7 +329,7 @@ function App() {
           </span>
         </a>
         <button
-          className="mobile-close icon-button"
+          className="mobile-close icon-button btn btn-light"
           aria-label="Закрыть меню"
           onClick={() => setMobile(false)}
         >
@@ -328,7 +340,9 @@ function App() {
           {navigation.map((n) => (
             <button
               key={n.id}
-              className={page === n.id ? "nav-item active" : "nav-item"}
+              className={
+                page === n.id ? "nav-item nav-link active" : "nav-item nav-link"
+              }
               onClick={() => navigate(n.id)}
             >
               <n.icon size={20} />
@@ -338,7 +352,7 @@ function App() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="bot-card">
+          <div className="bot-card card">
             <Mountain size={23} />
             <strong>
               Каждый пролаз —<br />
@@ -366,7 +380,7 @@ function App() {
       <div className="workspace">
         <header className="topbar">
           <button
-            className="mobile-menu icon-button"
+            className="mobile-menu icon-button btn btn-light"
             aria-label="Открыть меню"
             onClick={() => setMobile(true)}
           >
@@ -379,6 +393,7 @@ function App() {
             </span>
           </span>
           <div className="top-actions">
+            <ThemeToggle />
             <span className="privacy">
               <span /> Только ваши данные
             </span>
@@ -416,7 +431,13 @@ function App() {
               </p>
             </div>
             {user && !busy ? (
-              <button className="capture-open" onClick={() => { setRepeatAttempt(null); setCapture(true); }}>
+              <button
+                className="capture-open btn btn-primary"
+                onClick={() => {
+                  setRepeatAttempt(null);
+                  setCapture(true);
+                }}
+              >
                 + Записать пролаз
               </button>
             ) : (
@@ -439,18 +460,21 @@ function App() {
             />
           )}
           {isDemo && (
-            <div className="demo-banner">
+            <div className="demo-banner alert alert-warning">
               <span>
                 <strong>Демонстрационный журнал</strong> · Пример интерфейса, не
                 ваши тренировки. Фильтры не изменяют пример.
               </span>
-              <button onClick={() => setDemo(false)}>
+              <button
+                className="btn btn-outline-secondary"
+                onClick={() => setDemo(false)}
+              >
                 Перейти к своим данным <ArrowUpRight size={14} />
               </button>
             </div>
           )}
           {!busy && error && !authenticated ? (
-            <section className="login-card">
+            <section className="login-card card">
               <span className="large-icon">
                 <Mountain size={40} />
               </span>
@@ -468,26 +492,26 @@ function App() {
               </p>
               {loginEnabled && (
                 <a
-                  className="primary-button"
+                  className="primary-button btn btn-primary"
                   href="/api/v1/auth/telegram/start"
                 >
                   Войти через Telegram <ArrowUpRight size={17} />
                 </a>
               )}
               <a
-                className="primary-button"
+                className="primary-button btn btn-primary"
                 href="https://t.me/anton_climbing_bot"
               >
                 Открыть Telegram <ArrowUpRight size={17} />
               </a>
               <button
-                className="secondary-button"
+                className="secondary-button btn btn-outline-secondary"
                 onClick={() => setDemo(true)}
               >
                 Посмотреть демонстрацию
               </button>
               <button
-                className="text-button"
+                className="text-button btn btn-link"
                 onClick={() => setRetry((v) => v + 1)}
               >
                 Повторить подключение
@@ -497,7 +521,7 @@ function App() {
             <>
               {page !== "profile" && !selected && (
                 <div className="filterbar">
-                  <div className="segments" aria-label="Период">
+                  <div className="segments btn-group" aria-label="Период">
                     {[
                       ["week", "Неделя"],
                       ["month", "Месяц"],
@@ -507,7 +531,11 @@ function App() {
                       <button
                         key={id}
                         disabled={isDemo}
-                        className={preset === id ? "chosen" : ""}
+                        className={
+                          preset === id
+                            ? "btn btn-primary chosen"
+                            : "btn btn-outline-secondary"
+                        }
                         onClick={() => choosePeriod(id)}
                       >
                         {title}
@@ -518,6 +546,7 @@ function App() {
                     <label>
                       <span className="sr-only">Начало периода</span>
                       <input
+                        className="form-control"
                         disabled={isDemo}
                         type="date"
                         value={filters.from}
@@ -532,6 +561,7 @@ function App() {
                     <label>
                       <span className="sr-only">Конец периода</span>
                       <input
+                        className="form-control"
                         disabled={isDemo}
                         type="date"
                         value={filters.to}
@@ -545,6 +575,7 @@ function App() {
                     <label>
                       <span className="sr-only">Категория</span>
                       <select
+                        className="form-select"
                         disabled={isDemo}
                         value={filters.grade}
                         onChange={(e) =>
@@ -578,15 +609,43 @@ function App() {
                     </label>
                   </div>
                   <div className="place-filters">
-                    <label><span>Место лазания</span><select disabled={isDemo} value={filters.environment || ""} onChange={e=>setFilters({...filters,environment:e.target.value})}>
-                      <option value="">Скалы и скалодром</option><option value="outdoor">Скалы</option><option value="indoor">Скалодром</option>
-                    </select></label>
-                    <label><span>Дисциплина</span><select disabled={isDemo} value={filters.discipline || ""} onChange={e=>setFilters({...filters,discipline:e.target.value})}>
-                      <option value="">Все дисциплины</option><option value="rope">Трудность</option><option value="bouldering">Боулдеринг</option>
-                    </select></label>
+                    <label>
+                      <span>Место лазания</span>
+                      <select
+                        className="form-select"
+                        disabled={isDemo}
+                        value={filters.environment || ""}
+                        onChange={(e) =>
+                          setFilters({
+                            ...filters,
+                            environment: e.target.value,
+                          })
+                        }
+                      >
+                        <option value="">Скалы и скалодром</option>
+                        <option value="outdoor">Скалы</option>
+                        <option value="indoor">Скалодром</option>
+                      </select>
+                    </label>
+                    <label>
+                      <span>Дисциплина</span>
+                      <select
+                        className="form-select"
+                        disabled={isDemo}
+                        value={filters.discipline || ""}
+                        onChange={(e) =>
+                          setFilters({ ...filters, discipline: e.target.value })
+                        }
+                      >
+                        <option value="">Все дисциплины</option>
+                        <option value="rope">Трудность</option>
+                        <option value="bouldering">Боулдеринг</option>
+                      </select>
+                    </label>
                     <label>
                       <span>Регион</span>
                       <select
+                        className="form-select"
                         disabled={isDemo}
                         value={filters.region}
                         onChange={(e) =>
@@ -608,6 +667,7 @@ function App() {
                     <label>
                       <span>Район</span>
                       <select
+                        className="form-select"
                         disabled={isDemo}
                         value={filters.areaId}
                         onChange={(e) =>
@@ -632,7 +692,7 @@ function App() {
                     </label>
                     {(filters.region || filters.areaId) && (
                       <button
-                        className="text-button"
+                        className="text-button btn btn-link"
                         onClick={() =>
                           setFilters({ ...filters, region: "", areaId: "" })
                         }
@@ -654,7 +714,7 @@ function App() {
                     </span>
                   </div>
                   <div
-                    className="segments"
+                    className="segments btn-group"
                     role="group"
                     aria-label="Режим статистики"
                   >
@@ -667,7 +727,11 @@ function App() {
                       <button
                         key={value}
                         type="button"
-                        className={statisticsView === value ? "chosen" : ""}
+                        className={
+                          statisticsView === value
+                            ? "btn btn-primary chosen"
+                            : "btn btn-outline-secondary"
+                        }
                         aria-pressed={statisticsView === value}
                         onClick={() => setStatisticsView(value)}
                       >
@@ -684,17 +748,23 @@ function App() {
               ) : (
                 <>
                   {error && (
-                    <div role="alert" className="demo-banner">
+                    <div
+                      role="alert"
+                      className="demo-banner alert alert-warning"
+                    >
                       {error.message}
-                      <button onClick={() => setRetry((v) => v + 1)}>
+                      <button
+                        className="btn btn-outline-secondary"
+                        onClick={() => setRetry((v) => v + 1)}
+                      >
                         Повторить
                       </button>
                     </div>
                   )}
                   {selected ? (
-                    <section className="panel detail">
+                    <section className="panel detail card">
                       <button
-                        className="text-button back"
+                        className="text-button back btn btn-link"
                         onClick={() => setSelected(null)}
                       >
                         <ArrowLeft size={16} /> К тренировкам
@@ -713,16 +783,25 @@ function App() {
                           </p>
                         </div>
                         <div className="training-buttons">
-                          <button onClick={() => setEditing(true)}>
+                          <button
+                            className="btn btn-outline-secondary"
+                            onClick={() => setEditing(true)}
+                          >
                             Изменить тренировку
                           </button>
                           <span className="badge">
-                            {selected.status === "active" ? "Идёт сейчас" : "Завершена"}
+                            {selected.status === "active"
+                              ? "Идёт сейчас"
+                              : "Завершена"}
                           </span>
                         </div>
                       </div>
-                      {selected.physical_state && <p>Самочувствие: {selected.physical_state}</p>}
-                      {selected.notes && <p className="attempt-note">{selected.notes}</p>}
+                      {selected.physical_state && (
+                        <p>Самочувствие: {selected.physical_state}</p>
+                      )}
+                      {selected.notes && (
+                        <p className="attempt-note">{selected.notes}</p>
+                      )}
                       {selected.attempts.filter((a) => !a.is_test).length ===
                       0 ? (
                         <p className="empty">Реальных попыток пока нет.</p>
@@ -732,7 +811,7 @@ function App() {
                           .map((a) => (
                             <article className="attempt" key={a.id}>
                               <div className="attempt-title">
-                                <span className="grade-chip">
+                                <span className="grade-chip badge rounded-pill">
                                   {a.route_snapshot.grade ?? "—"}
                                 </span>
                                 <div>
@@ -758,7 +837,19 @@ function App() {
                                           : "Результат неизвестен"}
                                 </span>
                               </div>
-                              {(a.route_snapshot.color || a.route_snapshot.description || a.route_snapshot.zone) && <p>{[a.route_snapshot.zone,a.route_snapshot.color,a.route_snapshot.description].filter(Boolean).join(" · ")}</p>}
+                              {(a.route_snapshot.color ||
+                                a.route_snapshot.description ||
+                                a.route_snapshot.zone) && (
+                                <p>
+                                  {[
+                                    a.route_snapshot.zone,
+                                    a.route_snapshot.color,
+                                    a.route_snapshot.description,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </p>
+                              )}
                               <dl className="attempt-fields">
                                 <div>
                                   <dt>Стиль</dt>
@@ -774,17 +865,38 @@ function App() {
                                     {a.falls ?? "—"} / {a.hangs ?? "—"}
                                   </dd>
                                 </div>
-
                               </dl>
                               {a.notes && (
                                 <p className="attempt-note">{a.notes}</p>
                               )}
-                              {selected.environment === "indoor" && selected.status === "active" && <div className="training-buttons">
-                                <button onClick={() => {setRepeatAttempt(a); setCapture(true);}}>Ещё попытка</button>
-                                <button onClick={() => {setRepeatAttempt(null); setCapture(true);}}>Другая трасса</button>
-                              </div>}
+                              {selected.environment === "indoor" &&
+                                selected.status === "active" && (
+                                  <div className="training-buttons">
+                                    <button
+                                      className="btn btn-outline-secondary"
+                                      onClick={() => {
+                                        setRepeatAttempt(a);
+                                        setCapture(true);
+                                      }}
+                                    >
+                                      Ещё попытка
+                                    </button>
+                                    <button
+                                      className="btn btn-outline-secondary"
+                                      onClick={() => {
+                                        setRepeatAttempt(null);
+                                        setCapture(true);
+                                      }}
+                                    >
+                                      Другая трасса
+                                    </button>
+                                  </div>
+                                )}
                               <div className="training-buttons">
-                                <button onClick={() => setEditingAttempt(a)}>
+                                <button
+                                  className="btn btn-outline-secondary"
+                                  onClick={() => setEditingAttempt(a)}
+                                >
                                   Изменить пролаз
                                 </button>
                               </div>
@@ -798,17 +910,16 @@ function App() {
                         <>
                           <div className="kpis">
                             {counts.map(([title, value, Icon]) => (
-                              <div
-                                key={title}
-                                className="kpi"
-                              >
+                              <div key={title} className="kpi card">
                                 <div>
                                   <span>{title}</span>
                                   <Icon size={18} />
                                 </div>
                                 <strong>{value ?? "—"}</strong>
                                 <small>
-                                  {title === "Пролазы" ? "Дошёл до конца" : "За выбранный период"}
+                                  {title === "Пролазы"
+                                    ? "Дошёл до конца"
+                                    : "За выбранный период"}
                                 </small>
                               </div>
                             ))}
@@ -837,147 +948,148 @@ function App() {
                           </div>
                         </>
                       )}
-                      {advanced &&
-                        page === "overview" && (
-                          <div className="charts">
-                            <section className="panel">
-                              <div className="section-heading">
-                                <div>
-                                  <h2>Движение вверх</h2>
-                                  <p>
-                                    До 6 последних месяцев с тренировками в
-                                    периоде
-                                  </p>
-                                </div>
-                                <ChartNoAxesCombined size={20} />
-                              </div>
-                              <div className="legend">
-                                <span>
-                                  <i /> Попытки
-                                </span>
-                                <span>
-                                  <i className="light" /> Чистые пролазы
-                                </span>
-                              </div>
-                              {!data?.periods.length ? (
-                                <p className="empty">
-                                  В выбранном периоде тренировок нет.
+                      {advanced && page === "overview" && (
+                        <div className="charts">
+                          <section className="panel card">
+                            <div className="section-heading">
+                              <div>
+                                <h2>Движение вверх</h2>
+                                <p>
+                                  До 6 последних месяцев с тренировками в
+                                  периоде
                                 </p>
-                              ) : (
-                                <div className="chart">
-                                  <ResponsiveContainer
-                                    width="100%"
-                                    height="100%"
+                              </div>
+                              <ChartNoAxesCombined size={20} />
+                            </div>
+                            <div className="legend">
+                              <span>
+                                <i /> Попытки
+                              </span>
+                              <span>
+                                <i className="light" /> Чистые пролазы
+                              </span>
+                            </div>
+                            {!data?.periods.length ? (
+                              <p className="empty">
+                                В выбранном периоде тренировок нет.
+                              </p>
+                            ) : (
+                              <div className="chart">
+                                <ResponsiveContainer width="100%" height="100%">
+                                  <AreaChart
+                                    data={[...data.periods]
+                                      .reverse()
+                                      .map((p) => ({
+                                        ...p,
+                                        name: month(p.period),
+                                      }))}
+                                    margin={{
+                                      top: 10,
+                                      right: 12,
+                                      left: -24,
+                                      bottom: 0,
+                                    }}
                                   >
-                                    <AreaChart
-                                      data={[...data.periods]
-                                        .reverse()
-                                        .map((p) => ({
-                                          ...p,
-                                          name: month(p.period),
-                                        }))}
-                                      margin={{
-                                        top: 10,
-                                        right: 12,
-                                        left: -24,
-                                        bottom: 0,
-                                      }}
-                                    >
-                                      <defs>
-                                        <linearGradient
-                                          id="fade"
-                                          x1="0"
-                                          y1="0"
-                                          x2="0"
-                                          y2="1"
-                                        >
-                                          <stop
-                                            offset="0%"
-                                            stopColor="#24664f"
-                                            stopOpacity={0.18}
-                                          />
-                                          <stop
-                                            offset="100%"
-                                            stopColor="#24664f"
-                                            stopOpacity={0}
-                                          />
-                                        </linearGradient>
-                                      </defs>
-                                      <CartesianGrid
-                                        vertical={false}
-                                        stroke="#edf0eb"
-                                      />
-                                      <XAxis
-                                        dataKey="name"
-                                        axisLine={false}
-                                        tickLine={false}
-                                        tick={{ fill: "#808982", fontSize: 12 }}
-                                      />
-                                      <YAxis
-                                        axisLine={false}
-                                        tickLine={false}
-                                        allowDecimals={false}
-                                        tick={{ fill: "#808982", fontSize: 12 }}
-                                      />
-                                      <Tooltip />
-                                      <Area
-                                        name="Попытки"
-                                        type="monotone"
-                                        dataKey="attemptsCount"
-                                        stroke="#24664f"
-                                        fill="url(#fade)"
-                                        strokeWidth={2.5}
-                                      />
-                                      <Area
-                                        name="Чистые пролазы"
-                                        type="monotone"
-                                        dataKey="completedRoutes"
-                                        stroke="#a4b970"
-                                        fill="transparent"
-                                        strokeWidth={2.5}
-                                      />
-                                    </AreaChart>
-                                  </ResponsiveContainer>
-                                </div>
-                              )}
-                              <details>
-                                <summary>Показать данные таблицей</summary>
-                                <div className="table-wrap">
-                                  <table>
-                                    <thead>
-                                      <tr>
-                                        <th>Месяц</th>
-                                        <th>Попытки</th>
-                                        <th>Чисто</th>
-                                        <th>Максимум чисто</th>
+                                    <defs>
+                                      <linearGradient
+                                        id="fade"
+                                        x1="0"
+                                        y1="0"
+                                        x2="0"
+                                        y2="1"
+                                      >
+                                        <stop
+                                          offset="0%"
+                                          stopColor="var(--journal-chart-attempts, #24664f)"
+                                          stopOpacity={0.18}
+                                        />
+                                        <stop
+                                          offset="100%"
+                                          stopColor="var(--journal-chart-attempts, #24664f)"
+                                          stopOpacity={0}
+                                        />
+                                      </linearGradient>
+                                    </defs>
+                                    <CartesianGrid
+                                      vertical={false}
+                                      stroke="#edf0eb"
+                                    />
+                                    <XAxis
+                                      dataKey="name"
+                                      axisLine={false}
+                                      tickLine={false}
+                                      tick={{ fill: "#808982", fontSize: 12 }}
+                                    />
+                                    <YAxis
+                                      axisLine={false}
+                                      tickLine={false}
+                                      allowDecimals={false}
+                                      tick={{ fill: "#808982", fontSize: 12 }}
+                                    />
+                                    <Tooltip />
+                                    <Area
+                                      name="Попытки"
+                                      type="monotone"
+                                      dataKey="attemptsCount"
+                                      stroke="var(--journal-chart-attempts, #24664f)"
+                                      fill="url(#fade)"
+                                      strokeWidth={2.5}
+                                    />
+                                    <Area
+                                      name="Чистые пролазы"
+                                      type="monotone"
+                                      dataKey="completedRoutes"
+                                      stroke="#a4b970"
+                                      fill="transparent"
+                                      strokeWidth={2.5}
+                                    />
+                                  </AreaChart>
+                                </ResponsiveContainer>
+                              </div>
+                            )}
+                            <details>
+                              <summary>Показать данные таблицей</summary>
+                              <div className="table-wrap table-responsive">
+                                <table className="table table-hover align-middle">
+                                  <thead>
+                                    <tr>
+                                      <th>Месяц</th>
+                                      <th>Попытки</th>
+                                      <th>Чисто</th>
+                                      <th>Максимум чисто</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {data?.periods.map((p) => (
+                                      <tr key={p.period}>
+                                        <td>{p.period}</td>
+                                        <td>{p.attemptsCount ?? "—"}</td>
+                                        <td>{p.completedRoutes ?? "—"}</td>
+                                        <td>{p.maxCompletedGrade ?? "—"}</td>
                                       </tr>
-                                    </thead>
-                                    <tbody>
-                                      {data?.periods.map((p) => (
-                                        <tr key={p.period}>
-                                          <td>{p.period}</td>
-                                          <td>{p.attemptsCount ?? "—"}</td>
-                                          <td>{p.completedRoutes ?? "—"}</td>
-                                          <td>{p.maxCompletedGrade ?? "—"}</td>
-                                        </tr>
-                                      ))}
-                                    </tbody>
-                                  </table>
-                                </div>
-                              </details>
-                            </section>
-                            <Pyramid
-                              grades={data?.grades ?? []}
-                              filters={filters}
-                              demo={isDemo}
-                            />
-                          </div>
-                        )}
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </details>
+                          </section>
+                          <Pyramid
+                            grades={data?.grades ?? []}
+                            filters={filters}
+                            demo={isDemo}
+                          />
+                        </div>
+                      )}
                       {!advanced && page === "overview" && (
-                        <Pyramid grades={data?.grades ?? []} filters={filters} demo={isDemo} simple />
+                        <Pyramid
+                          grades={data?.grades ?? []}
+                          filters={filters}
+                          demo={isDemo}
+                          simple
+                        />
                       )}
                       {(page === "overview" || page === "trainings") && (
-                        <section className="panel training-panel">
+                        <section className="panel training-panel card">
                           <div className="section-heading">
                             <div>
                               <h2>
@@ -992,7 +1104,7 @@ function App() {
                             </div>
                             {page === "overview" && (
                               <button
-                                className="text-button"
+                                className="text-button btn btn-link"
                                 onClick={() => navigate("trainings")}
                               >
                                 Весь журнал <ArrowUpRight size={16} />
@@ -1035,7 +1147,9 @@ function App() {
                                   </span>
                                 </div>
                                 {t.duration_minutes != null && (
-                                  <span className="training-duration">{t.duration_minutes} мин</span>
+                                  <span className="training-duration">
+                                    {t.duration_minutes} мин
+                                  </span>
                                 )}
                                 <span
                                   className={
@@ -1053,7 +1167,7 @@ function App() {
                           )}
                           {page === "trainings" && cursor && (
                             <button
-                              className="secondary-button load-more"
+                              className="secondary-button load-more btn btn-outline-secondary"
                               disabled={moreBusy}
                               onClick={loadMore}
                             >
@@ -1063,7 +1177,7 @@ function App() {
                         </section>
                       )}
                       {page === "profile" && (
-                        <section className="panel profile">
+                        <section className="panel profile card">
                           <span className="avatar big">{user?.name[0]}</span>
                           <h2>{user?.name}</h2>
                           <dl>
@@ -1087,14 +1201,14 @@ function App() {
                             Telegram.
                           </p>
                           <a
-                            className="primary-button"
+                            className="primary-button btn btn-primary"
                             href="https://t.me/anton_climbing_bot"
                           >
                             Открыть бота <ArrowUpRight size={16} />
                           </a>
                           {isDemo && (
                             <button
-                              className="secondary-button"
+                              className="secondary-button btn btn-outline-secondary"
                               onClick={() => setDemo(false)}
                             >
                               Выйти из демонстрации
@@ -1103,14 +1217,14 @@ function App() {
                           {!isDemo && (
                             <div>
                               <button
-                                className="secondary-button"
+                                className="secondary-button btn btn-outline-secondary"
                                 disabled={moreBusy}
                                 onClick={() => logout()}
                               >
                                 Выйти
                               </button>
                               <button
-                                className="text-button"
+                                className="text-button btn btn-link"
                                 disabled={moreBusy}
                                 onClick={() => logout(true)}
                               >

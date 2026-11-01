@@ -39,7 +39,9 @@ export function AttemptEdit({
   const locked = useRef(false);
   const keys = useRef(new Map<string, string>());
   const [name, setName] = useState(attempt.route_snapshot.name ?? "");
-  const [route, setRoute] = useState<Entry>({ name: attempt.route_snapshot.name ?? "" });
+  const [route, setRoute] = useState<Entry>({
+    name: attempt.route_snapshot.name ?? "",
+  });
   const [routeChanged, setRouteChanged] = useState(false);
   const [resolvingRoute, setResolvingRoute] = useState(false);
   const [routeResolutionFailed, setRouteResolutionFailed] = useState(false);
@@ -47,13 +49,19 @@ export function AttemptEdit({
   const [grade, setGrade] = useState(attempt.route_snapshot.grade ?? "");
   const [top, setTop] = useState(fact(attempt.reached_top));
   const [clean, setClean] = useState(fact(attempt.clean_ascent));
-  const [style, setStyle] = useState(({ hang: "with_hangs", fall: "with_falls" } as Record<string,string>)[attempt.style] ?? attempt.style);
+  const [style, setStyle] = useState(
+    ({ hang: "with_hangs", fall: "with_falls" } as Record<string, string>)[
+      attempt.style
+    ] ?? attempt.style,
+  );
   const [belay, setBelay] = useState(attempt.belay);
   const [falls, setFalls] = useState(attempt.falls?.toString() ?? "");
   const [hangs, setHangs] = useState(attempt.hangs?.toString() ?? "");
   const [notes, setNotes] = useState(attempt.notes ?? "");
-  const [color,setColor] = useState(attempt.route_snapshot.color ?? "");
-  const [description,setDescription] = useState(attempt.route_snapshot.description ?? "");
+  const [color, setColor] = useState(attempt.route_snapshot.color ?? "");
+  const [description, setDescription] = useState(
+    attempt.route_snapshot.description ?? "",
+  );
   const [test, setTest] = useState(attempt.is_test);
   const [area, setArea] = useState<Entry>({
     name: demo ? (training.demoLocation ?? "") : "",
@@ -114,22 +122,39 @@ export function AttemptEdit({
     setRouteChanged(true);
     setRouteResolutionFailed(false);
     setError("");
-    if (!value.id) { setResolvingRoute(false); return; }
-    if (!value.parent_id) { setRouteResolutionFailed(true); setError("Не удалось определить сектор трассы. Повторите поиск."); return; }
+    if (!value.id) {
+      setResolvingRoute(false);
+      return;
+    }
+    if (!value.parent_id) {
+      setRouteResolutionFailed(true);
+      setError("Не удалось определить сектор трассы. Повторите поиск.");
+      return;
+    }
     setResolvingRoute(true);
     try {
-      const section = await request<Entry & {areaId: string}>(`/catalog/sections/${encodeURIComponent(value.parent_id)}`);
-      if (!section.areaId) throw new Error("Не удалось определить район трассы.");
-      const location = await request<Entry>(`/catalog/locations/${encodeURIComponent(section.areaId)}`);
+      const section = await request<Entry & { areaId: string }>(
+        `/catalog/sections/${encodeURIComponent(value.parent_id)}`,
+      );
+      if (!section.areaId)
+        throw new Error("Не удалось определить район трассы.");
+      const location = await request<Entry>(
+        `/catalog/locations/${encodeURIComponent(section.areaId)}`,
+      );
       if (generation !== routeGeneration.current) return;
-      setArea(location); setSector(section); setGrade(value.grade ?? "");
-      setPlaceChanged(false); setPlaceError("");
+      setArea(location);
+      setSector(section);
+      setGrade(value.grade ?? "");
+      setPlaceChanged(false);
+      setPlaceError("");
     } catch (e) {
       if (generation === routeGeneration.current) {
         setRouteResolutionFailed(true);
         setError((e as Error).message);
       }
-    } finally { if (generation === routeGeneration.current) setResolvingRoute(false); }
+    } finally {
+      if (generation === routeGeneration.current) setResolvingRoute(false);
+    }
   }
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -176,11 +201,14 @@ export function AttemptEdit({
     for (const key of Object.keys(values) as (keyof typeof values)[]) {
       if (values[key] !== before[key]) changes[key] = values[key];
     }
-    if (color !== (attempt.route_snapshot.color ?? "")) changes.color = color.trim() || null;
-    if (description !== (attempt.route_snapshot.description ?? "")) changes.description = description.trim() || null;
+    if (color !== (attempt.route_snapshot.color ?? ""))
+      changes.color = color.trim() || null;
+    if (description !== (attempt.route_snapshot.description ?? ""))
+      changes.description = description.trim() || null;
     if (routeChanged) {
       if (route.id) {
-        delete changes.name; delete changes.grade;
+        delete changes.name;
+        delete changes.grade;
         changes.route_id = route.id;
       } else {
         changes.route_id = null;
@@ -278,18 +306,46 @@ export function AttemptEdit({
         {demo && <p>Демонстрация · изменения не сохраняются на сервере.</p>}
         <fieldset disabled={saving} className="training-edit-fields">
           <CatalogField
-            title="Трасса" kind="routes" value={{ ...route, name }}
-            parent={sector.id} demo={demo} onChange={chooseRoute}
+            title="Трасса"
+            kind="routes"
+            value={{ ...route, name }}
+            parent={sector.id}
+            demo={demo}
+            onChange={chooseRoute}
           />
-          <p>Найдите другую трассу в БД или введите своё название. Своя трасса сохранится в личном каталоге.</p>
-          {resolvingRoute && <p role="status">Загружаем район и сектор трассы…</p>}
-          {training.environment === "indoor" && <>
-            <label>Цвет<input value={color} maxLength={100} onChange={e=>setColor(e.target.value)} /></label>
-            <label>Описание / расположение<input value={description} maxLength={300} onChange={e=>setDescription(e.target.value)} /></label>
-          </>}
+          <p>
+            Найдите другую трассу в БД или введите своё название. Своя трасса
+            сохранится в личном каталоге.
+          </p>
+          {resolvingRoute && (
+            <p role="status">Загружаем район и сектор трассы…</p>
+          )}
+          {training.environment === "indoor" && (
+            <>
+              <label>
+                Цвет
+                <input
+                  className="form-control"
+                  value={color}
+                  maxLength={100}
+                  onChange={(e) => setColor(e.target.value)}
+                />
+              </label>
+              <label>
+                Описание / расположение
+                <input
+                  className="form-control"
+                  value={description}
+                  maxLength={300}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+              </label>
+            </>
+          )}
           <label>
             Категория
             <input
+              className="form-control"
               required={!route.id}
               disabled={!!route.id}
               maxLength={30}
@@ -305,7 +361,11 @@ export function AttemptEdit({
             ) : placeError ? (
               <p role="alert">
                 {placeError}
-                <button type="button" onClick={() => setRetry((v) => v + 1)}>
+                <button
+                  className="btn btn-outline-secondary"
+                  type="button"
+                  onClick={() => setRetry((v) => v + 1)}
+                >
                   Повторить
                 </button>
               </p>
@@ -319,7 +379,8 @@ export function AttemptEdit({
                   required={placeChanged}
                   onChange={(value) => {
                     setArea(value);
-                    setRoute({name}); setRouteChanged(true);
+                    setRoute({ name });
+                    setRouteChanged(true);
                     setSector({ name: "" });
                     setPlaceChanged(true);
                   }}
@@ -333,7 +394,8 @@ export function AttemptEdit({
                   required={placeChanged}
                   onChange={(value) => {
                     setSector(value);
-                    setRoute({name}); setRouteChanged(true);
+                    setRoute({ name });
+                    setRouteChanged(true);
                     setPlaceChanged(true);
                   }}
                 />
@@ -343,6 +405,7 @@ export function AttemptEdit({
           <label>
             Дошёл до конца
             <select
+              className="form-select"
               value={top}
               onChange={(e) => {
                 setTop(e.target.value);
@@ -360,6 +423,7 @@ export function AttemptEdit({
           <label>
             Пролез чисто
             <select
+              className="form-select"
               value={clean}
               onChange={(e) => {
                 setClean(e.target.value);
@@ -376,6 +440,7 @@ export function AttemptEdit({
           <label>
             Стиль
             <select
+              className="form-select"
               required
               value={styles.some(([value]) => value === style) ? style : ""}
               onChange={(e) => chooseStyle(e.target.value)}
@@ -391,6 +456,7 @@ export function AttemptEdit({
           <label>
             Страховка
             <select
+              className="form-select"
               required
               value={belay}
               onChange={(e) => setBelay(e.target.value)}
@@ -406,6 +472,7 @@ export function AttemptEdit({
           <label>
             Срывов
             <input
+              className="form-control"
               type="number"
               min={0}
               max={1000}
@@ -424,6 +491,7 @@ export function AttemptEdit({
           <label>
             Зависаний
             <input
+              className="form-control"
               type="number"
               min={0}
               max={1000}
@@ -442,6 +510,7 @@ export function AttemptEdit({
           <label>
             Заметки
             <textarea
+              className="form-control"
               maxLength={1000}
               rows={3}
               value={notes}
@@ -450,6 +519,7 @@ export function AttemptEdit({
           </label>
           <label className="attempt-edit-test">
             <input
+              className="form-check-input"
               type="checkbox"
               checked={test}
               onChange={(e) => setTest(e.target.checked)}
@@ -458,18 +528,29 @@ export function AttemptEdit({
           </label>
         </fieldset>
         {error && (
-          <p role="alert" className="training-error">
+          <p role="alert" className="training-error alert alert-danger">
             {error}
           </p>
         )}
         <div className="training-buttons">
-          <button type="button" disabled={saving} onClick={onClose}>
+          <button
+            className="btn btn-outline-secondary"
+            type="button"
+            disabled={saving}
+            onClick={onClose}
+          >
             Отмена
           </button>
           <button
             type="submit"
-            className="training-primary"
-            disabled={saving || resolvingRoute || routeResolutionFailed || (!demo && !csrf) || !belays.some(([value]) => value === belay)}
+            className="training-primary btn btn-primary"
+            disabled={
+              saving ||
+              resolvingRoute ||
+              routeResolutionFailed ||
+              (!demo && !csrf) ||
+              !belays.some(([value]) => value === belay)
+            }
           >
             {saving ? "Сохраняем…" : "Сохранить"}
           </button>

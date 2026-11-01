@@ -83,7 +83,8 @@ export function TrainingControls({
                 ...fixtures.trainings[0],
                 id: "demo-current",
                 local_date: date,
-                environment, discipline: discipline as Training["discipline"],
+                environment,
+                discipline: discipline as Training["discipline"],
                 status: "active",
                 attempts: [],
               }
@@ -128,8 +129,14 @@ export function TrainingControls({
         <div className="training-buttons">
           {active ? (
             <>
-              <button onClick={() => onOpen(active)}>Текущая тренировка</button>
               <button
+                className="btn btn-outline-secondary"
+                onClick={() => onOpen(active)}
+              >
+                Текущая тренировка
+              </button>
+              <button
+                className="btn btn-outline-secondary"
                 disabled={saving}
                 onClick={() => {
                   setError("");
@@ -141,7 +148,7 @@ export function TrainingControls({
             </>
           ) : (
             <button
-              className="training-primary"
+              className="training-primary btn btn-primary"
               disabled={saving || !!error || (!demo && !csrf)}
               onClick={() => {
                 keys.current.clear();
@@ -155,9 +162,12 @@ export function TrainingControls({
         </div>
       )}
       {error && !mode && (
-        <div role="alert" className="training-error">
+        <div role="alert" className="training-error alert alert-danger">
           {error}{" "}
-          <button onClick={() => setRetry((v) => v + 1)}>
+          <button
+            className="btn btn-outline-secondary"
+            onClick={() => setRetry((v) => v + 1)}
+          >
             Повторить проверку
           </button>
         </div>
@@ -183,28 +193,63 @@ export function TrainingControls({
               <>
                 <p>Где будет тренировка?</p>
                 <div className="training-buttons" aria-label="Место тренировки">
-                  <button type="button" aria-pressed={environment === "outdoor"} className={environment === "outdoor" ? "training-primary" : ""} disabled={saving} onClick={() => setEnvironment("outdoor")}>Скалы</button>
-                  <button type="button" aria-pressed={environment === "indoor"} className={environment === "indoor" ? "training-primary" : ""} disabled={saving} onClick={() => setEnvironment("indoor")}>Скалодром</button>
-                </div>
-                {environment && <>
-                <p>
-                  Тренировка появится в журнале сразу. Пролазы можно добавить
-                  позже на сайте или через бота.
-                </p>
-                <label>
-                  Дата
-                  <input
-                    type="date"
-                    required
-                    value={date}
+                  <button
+                    type="button"
+                    aria-pressed={environment === "outdoor"}
+                    className={
+                      environment === "outdoor" ? "training-primary" : ""
+                    }
                     disabled={saving}
-                    onChange={(e) => setDate(e.target.value)}
-                  />
-                </label>
-                {environment === "indoor" && <label>Дисциплина<select value={discipline} onChange={e => setDiscipline(e.target.value)} disabled={saving}>
-                  <option value="rope">Трудность</option><option value="bouldering">Боулдеринг</option><option value="mixed">Смешанная</option>
-                </select></label>}
-                </>}
+                    onClick={() => setEnvironment("outdoor")}
+                  >
+                    Скалы
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={environment === "indoor"}
+                    className={
+                      environment === "indoor" ? "training-primary" : ""
+                    }
+                    disabled={saving}
+                    onClick={() => setEnvironment("indoor")}
+                  >
+                    Скалодром
+                  </button>
+                </div>
+                {environment && (
+                  <>
+                    <p>
+                      Тренировка появится в журнале сразу. Пролазы можно
+                      добавить позже на сайте или через бота.
+                    </p>
+                    <label>
+                      Дата
+                      <input
+                        className="form-control"
+                        type="date"
+                        required
+                        value={date}
+                        disabled={saving}
+                        onChange={(e) => setDate(e.target.value)}
+                      />
+                    </label>
+                    {environment === "indoor" && (
+                      <label>
+                        Дисциплина
+                        <select
+                          className="form-select"
+                          value={discipline}
+                          onChange={(e) => setDiscipline(e.target.value)}
+                          disabled={saving}
+                        >
+                          <option value="rope">Трудность</option>
+                          <option value="bouldering">Боулдеринг</option>
+                          <option value="mixed">Смешанная</option>
+                        </select>
+                      </label>
+                    )}
+                  </>
+                )}
               </>
             ) : (
               <p>
@@ -213,12 +258,13 @@ export function TrainingControls({
               </p>
             )}
             {error && (
-              <p role="alert" className="training-error">
+              <p role="alert" className="training-error alert alert-danger">
                 {error}
               </p>
             )}
             <div className="training-buttons">
               <button
+                className="btn btn-outline-secondary"
                 type="button"
                 disabled={saving}
                 onClick={() => {
@@ -229,7 +275,7 @@ export function TrainingControls({
                 Отмена
               </button>
               <button
-                className="training-primary"
+                className="training-primary btn btn-primary"
                 disabled={saving || (mode === "start" && !environment)}
                 type="submit"
               >

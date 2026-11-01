@@ -129,29 +129,44 @@ export function Pyramid({
     setFocusDetails(true);
   }
   return (
-    <section className="panel pyramid-panel">
+    <section className="panel pyramid-panel card">
       <div className="section-heading">
         <div>
-          <h2>{simple ? "Пролазы по категориям" : "Категории, стили и страховка"}</h2>
+          <h2>
+            {simple ? "Пролазы по категориям" : "Категории, стили и страховка"}
+          </h2>
           <p>Нажмите категорию, чтобы открыть соответствующие пролазы</p>
         </div>
       </div>
-      {!simple && <p className="pyramid-note">
-        Один выход на трассу учитывается один раз: по первому чистому пролазу, а
-        если его не было — по последней попытке. Стиль и страховка считаются
-        отдельно.
-      </p>}
+      {!simple && (
+        <p className="pyramid-note">
+          Один выход на трассу учитывается один раз: по первому чистому пролазу,
+          а если его не было — по последней попытке. Стиль и страховка считаются
+          отдельно.
+        </p>
+      )}
       {!grades.length ? (
         <p className="empty">Нет реальных пролазов за выбранный период.</p>
       ) : (
-        <div className="table-wrap">
-          <table className={simple ? "" : "category-style-table"}>
+        <div className="table-wrap table-responsive">
+          <table
+            className={
+              simple
+                ? "table table-hover align-middle"
+                : "table table-hover align-middle category-style-table"
+            }
+          >
             <thead>
               <tr>
                 <th>Категория</th>
                 <th>{simple ? "Всего" : "Выходы"}</th>
                 <th>Чисто</th>
-                {!simple && <><th>Стиль</th><th>Тип страховки</th></>}
+                {!simple && (
+                  <>
+                    <th>Стиль</th>
+                    <th>Тип страховки</th>
+                  </>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -159,7 +174,7 @@ export function Pyramid({
                 <tr key={g.grade}>
                   <td>
                     <button
-                      className="pyramid-grade"
+                      className="pyramid-grade btn btn-outline-primary"
                       onClick={() => choose(g.grade, null)}
                     >
                       {g.grade}
@@ -167,44 +182,52 @@ export function Pyramid({
                   </td>
                   <td>{g.routesCount ?? 0}</td>
                   <td>{g.completedRoutes ?? 0}</td>
-                  {!simple && <><td>
-                    <div className="pyramid-counts">
-                      {buckets.map((b) => (
-                        <button
-                          key={b.id}
-                          disabled={!g.styles?.[b.id]}
-                          aria-label={`${g.grade}, ${b.name}: ${g.styles?.[b.id] ?? 0}`}
-                          onClick={() => choose(g.grade, b.id)}
-                        >
-                          {b.name}: <strong>{g.styles?.[b.id] ?? 0}</strong>
-                        </button>
-                      ))}
-                    </div>
-                  </td>
-                  <td>
-                    <div className="pyramid-counts">
-                      {belays.map((b) => (
-                        <button
-                          key={b.id}
-                          disabled={!g.belays?.[b.id]}
-                          aria-label={`${g.grade}, страховка ${b.name}: ${g.belays?.[b.id] ?? 0}`}
-                          onClick={() => choose(g.grade, null, b.id)}
-                        >
-                          {b.name}: <strong>{g.belays?.[b.id] ?? 0}</strong>
-                        </button>
-                      ))}
-                    </div>
-                  </td></>}
+                  {!simple && (
+                    <>
+                      <td>
+                        <div className="pyramid-counts">
+                          {buckets.map((b) => (
+                            <button
+                              className="btn btn-outline-secondary"
+                              key={b.id}
+                              disabled={!g.styles?.[b.id]}
+                              aria-label={`${g.grade}, ${b.name}: ${g.styles?.[b.id] ?? 0}`}
+                              onClick={() => choose(g.grade, b.id)}
+                            >
+                              {b.name}: <strong>{g.styles?.[b.id] ?? 0}</strong>
+                            </button>
+                          ))}
+                        </div>
+                      </td>
+                      <td>
+                        <div className="pyramid-counts">
+                          {belays.map((b) => (
+                            <button
+                              className="btn btn-outline-secondary"
+                              key={b.id}
+                              disabled={!g.belays?.[b.id]}
+                              aria-label={`${g.grade}, страховка ${b.name}: ${g.belays?.[b.id] ?? 0}`}
+                              onClick={() => choose(g.grade, null, b.id)}
+                            >
+                              {b.name}: <strong>{g.belays?.[b.id] ?? 0}</strong>
+                            </button>
+                          ))}
+                        </div>
+                      </td>
+                    </>
+                  )}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      {!simple && <p className="pyramid-note">
-        «Верхняя» — тип страховки. Например, Flash с верхней страховкой
-        учитывается как стиль Flash и страховка «Верхняя».
-      </p>}
+      {!simple && (
+        <p className="pyramid-note">
+          «Верхняя» — тип страховки. Например, Flash с верхней страховкой
+          учитывается как стиль Flash и страховка «Верхняя».
+        </p>
+      )}
       {selection && (
         <section
           ref={details}
@@ -226,7 +249,10 @@ export function Pyramid({
                 · тот же период и фильтры
               </p>
             </div>
-            <button className="text-button" onClick={() => setSelection(null)}>
+            <button
+              className="text-button btn btn-link"
+              onClick={() => setSelection(null)}
+            >
               Закрыть
             </button>
           </div>
@@ -235,7 +261,7 @@ export function Pyramid({
             <div role="alert">
               <p>{error}</p>
               <button
-                className="secondary-button"
+                className="secondary-button btn btn-outline-secondary"
                 onClick={() => setRetry((v) => v + 1)}
               >
                 Повторить
@@ -254,7 +280,7 @@ export function Pyramid({
                 <div>
                   <h3>
                     {item.route.name ?? "Без названия"}{" "}
-                    <span className="grade-chip">
+                    <span className="grade-chip badge rounded-pill">
                       {item.route.grade ?? "—"}
                     </span>
                   </h3>
@@ -315,7 +341,7 @@ export function Pyramid({
           ))}
           {page?.nextOffset != null && (
             <button
-              className="secondary-button"
+              className="secondary-button btn btn-outline-secondary"
               disabled={busy}
               onClick={() => setOffset(page.nextOffset!)}
             >

@@ -94,6 +94,7 @@ export function TrainingEdit({
           <label>
             Дата
             <input
+              className="form-control"
               type="date"
               required
               value={date}
@@ -103,6 +104,7 @@ export function TrainingEdit({
           <label>
             Тип места
             <select
+              className="form-select"
               value={environment}
               onChange={(e) => setEnvironment(e.target.value)}
             >
@@ -114,6 +116,7 @@ export function TrainingEdit({
           <label>
             Длительность, минут
             <input
+              className="form-control"
               type="number"
               min="1"
               max="10080"
@@ -126,6 +129,7 @@ export function TrainingEdit({
           <label>
             Самочувствие
             <textarea
+              className="form-control"
               maxLength={2000}
               rows={2}
               value={physical}
@@ -135,6 +139,7 @@ export function TrainingEdit({
           <label>
             Заметки
             <textarea
+              className="form-control"
               maxLength={10000}
               rows={4}
               value={notes}
@@ -143,17 +148,22 @@ export function TrainingEdit({
           </label>
         </fieldset>
         {error && (
-          <p role="alert" className="training-error">
+          <p role="alert" className="training-error alert alert-danger">
             {error}
           </p>
         )}
         <div className="training-buttons">
-          <button type="button" disabled={saving} onClick={onClose}>
+          <button
+            className="btn btn-outline-secondary"
+            type="button"
+            disabled={saving}
+            onClick={onClose}
+          >
             Отмена
           </button>
           <button
             type="submit"
-            className="training-primary"
+            className="training-primary btn btn-primary"
             disabled={saving || (!demo && !csrf)}
           >
             {saving ? "Сохраняем…" : "Сохранить"}
