@@ -49,6 +49,7 @@ import { AttemptEdit } from "./AttemptEdit";
 import "./bootstrap-theme.css";
 import { ThemeToggle } from "./ThemeToggle";
 import "./themes.css";
+import "./concept-design.css";
 type Page = "overview" | "trainings" | "profile";
 const navigation = [
   { id: "overview", label: "Обзор", icon: LayoutDashboard },
@@ -313,12 +314,13 @@ function App() {
   const authenticated = !!user;
   const counts = [
     ["Тренировки", s?.trainingsCount, NotebookTabs],
-    ["Трассы", s?.routesCount, Mountain],
     ["Пролазы", s?.ascentsCount, Mountain],
   ] as const;
 
   return (
-    <div className="shell">
+    <div
+      className={`shell journal-concept ${page === "overview" && !selected ? "is-overview" : ""}`}
+    >
       <aside className={mobile ? "sidebar open" : "sidebar"}>
         <a className="brand" href="?page=overview">
           <span className="brand-icon">
@@ -407,58 +409,80 @@ function App() {
           </div>
         </header>
         <main>
-          <div className="page-heading">
-            <div>
-              <div className="eyebrow">ТВОЙ ПУТЬ НАВЕРХ</div>
-              <h1>
-                {selected
-                  ? "Тренировка"
-                  : {
-                      overview: "За каждым пролазом — прогресс.",
-                      trainings: "Твои тренировки",
-                      profile: "Личный профиль",
-                    }[page]}
-              </h1>
-              <p>
-                {selected
-                  ? date(selected.local_date)
-                  : {
-                      overview: "Всё, над чем ты работаешь, в одном месте.",
-                      trainings:
-                        "История выходов, маршрутов и маленьких побед.",
-                      profile: "Один аккаунт для сайта и Telegram-бота.",
-                    }[page]}
-              </p>
+          <div
+            className={
+              page === "overview" && !selected && user
+                ? "overview-hero"
+                : "page-hero"
+            }
+          >
+            <div className="page-heading">
+              <div>
+                <div className="eyebrow">ТВОЙ ЛИЧНЫЙ ЖУРНАЛ</div>
+                <h1>
+                  {selected
+                    ? "Тренировка"
+                    : {
+                        overview: (
+                          <>
+                            Выше.
+                            <br />С каждой попыткой.
+                          </>
+                        ),
+                        trainings: "Твои тренировки",
+                        profile: "Личный профиль",
+                      }[page]}
+                </h1>
+                <p>
+                  {selected
+                    ? date(selected.local_date)
+                    : {
+                        overview:
+                          "Тренировки, маршруты и твой прогресс — в одном месте.",
+                        trainings:
+                          "История выходов, маршрутов и маленьких побед.",
+                        profile: "Один аккаунт для сайта и Telegram-бота.",
+                      }[page]}
+                </p>
+              </div>
+              {user && !busy && page !== "overview" ? (
+                <button
+                  className="capture-open btn btn-primary"
+                  onClick={() => {
+                    setRepeatAttempt(null);
+                    setCapture(true);
+                  }}
+                >
+                  + Записать пролаз
+                </button>
+              ) : (
+                <span className="heading-mark" aria-hidden="true">
+                  <Mountain size={52} strokeWidth={1} />
+                </span>
+              )}
             </div>
-            {user && !busy ? (
-              <button
-                className="capture-open btn btn-primary"
-                onClick={() => {
-                  setRepeatAttempt(null);
-                  setCapture(true);
+            {user && !busy && (
+              <TrainingControls
+                onRecord={
+                  page === "overview"
+                    ? () => {
+                        setRepeatAttempt(null);
+                        setCapture(true);
+                      }
+                    : undefined
+                }
+                csrf={csrf}
+                demo={isDemo}
+                timezone={user.timezone}
+                refresh={retry}
+                onChanged={() => setRetry((v) => v + 1)}
+                onOpen={(t) => {
+                  setSelected(t);
+                  setPage("trainings");
                 }}
-              >
-                + Записать пролаз
-              </button>
-            ) : (
-              <span className="heading-mark">
-                <Mountain size={52} strokeWidth={1} />
-              </span>
+              />
             )}
           </div>
-          {user && !busy && (
-            <TrainingControls
-              csrf={csrf}
-              demo={isDemo}
-              timezone={user.timezone}
-              refresh={retry}
-              onChanged={() => setRetry((v) => v + 1)}
-              onOpen={(t) => {
-                setSelected(t);
-                setPage("trainings");
-              }}
-            />
-          )}
           {isDemo && (
             <div className="demo-banner alert alert-warning">
               <span>
@@ -908,44 +932,48 @@ function App() {
                     <>
                       {page === "overview" && (
                         <>
-                          <div className="kpis">
-                            {counts.map(([title, value, Icon]) => (
-                              <div key={title} className="kpi card">
-                                <div>
-                                  <span>{title}</span>
-                                  <Icon size={18} />
+                          <div
+                            className={`overview-summary ${advanced ? "summary-advanced" : ""}`}
+                          >
+                            <div className="kpis">
+                              {counts.map(([title, value, Icon]) => (
+                                <div key={title} className="kpi card">
+                                  <div>
+                                    <span>{title}</span>
+                                    <Icon size={18} />
+                                  </div>
+                                  <strong>{value ?? "—"}</strong>
+                                  <small>
+                                    {title === "Пролазы"
+                                      ? "Дошёл до конца"
+                                      : "За выбранный период"}
+                                  </small>
                                 </div>
-                                <strong>{value ?? "—"}</strong>
-                                <small>
-                                  {title === "Пролазы"
-                                    ? "Дошёл до конца"
-                                    : "За выбранный период"}
-                                </small>
-                              </div>
-                            ))}
+                              ))}
+                            </div>
+                            <div className="maxima">
+                              <span className="max-label">ТВОЙ МАКСИМУМ</span>
+                              {(advanced
+                                ? [
+                                    ["Пробовал", s?.maxAttemptedGrade],
+                                    ["Дошёл до конца", s?.maxReachedTopGrade],
+                                    ["Пролез чисто", s?.maxCompletedGrade],
+                                  ]
+                                : [["Пролез чисто", s?.maxCompletedGrade]]
+                              ).map(([title, g]) => (
+                                <div key={title}>
+                                  <span>{title}</span>
+                                  <strong>{g ?? "—"}</strong>
+                                </div>
+                              ))}
+                              <Mountain
+                                className="max-mountain"
+                                size={62}
+                                strokeWidth={1}
+                              />
+                            </div>
                           </div>
                           <BelaySummary summary={s} advanced={advanced} />
-                          <div className="maxima">
-                            <span className="max-label">ТВОЙ МАКСИМУМ</span>
-                            {(advanced
-                              ? [
-                                  ["Пробовал", s?.maxAttemptedGrade],
-                                  ["Дошёл до конца", s?.maxReachedTopGrade],
-                                  ["Пролез чисто", s?.maxCompletedGrade],
-                                ]
-                              : [["Пролез чисто", s?.maxCompletedGrade]]
-                            ).map(([title, g]) => (
-                              <div key={title}>
-                                <span>{title}</span>
-                                <strong>{g ?? "—"}</strong>
-                              </div>
-                            ))}
-                            <Mountain
-                              className="max-mountain"
-                              size={62}
-                              strokeWidth={1}
-                            />
-                          </div>
                         </>
                       )}
                       {advanced && page === "overview" && (
@@ -1287,6 +1315,19 @@ function App() {
             </span>
           </footer>
         </main>
+        <nav className="mobile-bottom-nav" aria-label="Навигация на телефоне">
+          {navigation.map((n) => (
+            <button
+              key={n.id}
+              className={page === n.id ? "active" : ""}
+              aria-current={page === n.id ? "page" : undefined}
+              onClick={() => navigate(n.id)}
+            >
+              <n.icon size={20} />
+              <span>{n.label}</span>
+            </button>
+          ))}
+        </nav>
       </div>
     </div>
   );

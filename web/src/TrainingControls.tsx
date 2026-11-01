@@ -10,6 +10,7 @@ export function TrainingControls({
   refresh,
   onChanged,
   onOpen,
+  onRecord,
 }: {
   csrf: string;
   demo: boolean;
@@ -17,6 +18,7 @@ export function TrainingControls({
   refresh: number;
   onChanged: () => void;
   onOpen: (training: Training) => void;
+  onRecord?: () => void;
 }) {
   const [active, setActive] = useState<Training | null>(null);
   const [loading, setLoading] = useState(true);
@@ -119,6 +121,17 @@ export function TrainingControls({
               : "Нет активной тренировки"}
         </strong>
         {active && !loading && (
+          <span className="current-training-place">
+            {active.locations?.map((p) => p.name).join(" · ") ||
+              (active.environment === "indoor"
+                ? "Скалодром"
+                : active.environment === "outdoor"
+                  ? "Скалы"
+                  : "Текущая тренировка")}
+            {active.sectors?.length ? ` · ${active.sectors.join(", ")}` : ""}
+          </span>
+        )}
+        {active && !loading && (
           <small>
             {active.local_date} · {active.attempts.length} записей
           </small>
@@ -129,6 +142,11 @@ export function TrainingControls({
         <div className="training-buttons">
           {active ? (
             <>
+              {onRecord && (
+                <button className="btn btn-primary" onClick={onRecord}>
+                  + Записать пролаз
+                </button>
+              )}
               <button
                 className="btn btn-outline-secondary"
                 onClick={() => onOpen(active)}
