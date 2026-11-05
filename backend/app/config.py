@@ -38,6 +38,12 @@ class Settings(BaseSettings):
     web_origin: str = ""
     telegram_oidc_client_id: str = ""
     telegram_oidc_client_secret: SecretStr = SecretStr("")
+    s3_enabled: bool = False
+    s3_endpoint_url: str = ""
+    s3_region: str = "ru-central-1"
+    s3_bucket: str = ""
+    s3_access_key_id: SecretStr = SecretStr("")
+    s3_secret_access_key: SecretStr = SecretStr("")
 
     @property
     def database_url(self) -> URL:

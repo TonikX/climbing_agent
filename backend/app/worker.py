@@ -4,11 +4,14 @@ import contextlib
 import json
 import logging
 import sys
+import base64
+from io import BytesIO
 from uuid import uuid4
 
 import httpx
 from aiogram import Bot
-from aiogram.exceptions import TelegramRetryAfter, TelegramForbiddenError
+from aiogram.exceptions import TelegramRetryAfter, TelegramForbiddenError, TelegramNetworkError, TelegramServerError
+from aiohttp import ClientError
 from aiogram.types import BufferedInputFile, InlineKeyboardMarkup, ReplyKeyboardMarkup
 
 from app.ai_provider import interpret
@@ -18,10 +21,10 @@ log = logging.getLogger("worker")
 
 
 async def run(lane: str):
-    if lane not in ("fast", "ai", "delivery"):
+    if lane not in ("fast", "ai", "delivery", "media"):
         raise ValueError("Unknown worker lane")
     cfg, worker_id = get_settings(), str(uuid4())
-    bot = Bot(cfg.telegram_bot_token.get_secret_value()) if lane in ("ai", "delivery") else None
+    bot = Bot(cfg.telegram_bot_token.get_secret_value()) if lane in ("ai", "delivery", "media") else None
     async with httpx.AsyncClient(base_url=cfg.api_url, headers={"X-API-Key": cfg.internal_api_key.get_secret_value()}, timeout=30) as client:
         async def post(path, payload):
             response = await client.post("/api/v1/internal/" + path, json=payload)
@@ -66,6 +69,19 @@ async def run(lane: str):
                                 with contextlib.suppress(asyncio.CancelledError, Exception):
                                     await work
                         result.update(intent=intent.model_dump(mode="json", exclude_none=True, exclude_unset=True), tokens=tokens)
+                    elif lane == "media":
+                        from app.photo_storage import MAX_UPLOAD_BYTES
+                        class BoundedBuffer(BytesIO):
+                            def write(self, data):
+                                if self.tell() + len(data) > MAX_UPLOAD_BYTES:
+                                    raise ValueError("Photo too large")
+                                return super().write(data)
+                        info = await bot.get_file(item["payload"]["photo"]["file_id"])
+                        if (info.file_size or 0) > MAX_UPLOAD_BYTES:
+                            raise ValueError("Photo too large")
+                        buffer = BoundedBuffer()
+                        await bot.download_file(info.file_path, destination=buffer, timeout=20)
+                        result["photo_base64"] = base64.b64encode(buffer.getvalue()).decode("ascii")
                     elif lane == "delivery":
                         payload = item["payload"]
                         raw_markup = payload.get("reply_markup")
@@ -96,7 +112,7 @@ async def run(lane: str):
                             retry = min(max(int(exc.response.headers.get("Retry-After", "10")), 1), 3600)
                         except ValueError:
                             retry = 10
-                except (httpx.TransportError, TimeoutError):
+                except (httpx.TransportError, TimeoutError, TelegramNetworkError, TelegramServerError, ClientError):
                     retry, code = 10, "network_timeout"
                 except Exception:
                     code = "invalid_result"

@@ -1,0 +1,42 @@
+.training-memories {
+  padding-block: 1.2rem;
+  border-top: 1px solid var(--bs-border-color);
+}
+.training-memories > label,
+.memory-upload label {
+  display: block;
+  margin-bottom: 0.8rem;
+  width: 100%;
+}
+.training-memories textarea {
+  margin-top: 0.4rem;
+}
+.memory-upload {
+  margin-block: 1.2rem;
+}
+.memory-upload small {
+  display: block;
+  color: var(--bs-secondary-color);
+}
+.memory-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 0.8rem;
+}
+.memory-gallery figure {
+  margin: 0;
+  min-width: 0;
+}
+.memory-gallery img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 0.6rem;
+  margin-bottom: 0.4rem;
+}
+.memories-dialog {
+  width: min(680px, calc(100vw - 24px));
+}
+.training-memories .alert button {
+  margin: 0.4rem;
+}

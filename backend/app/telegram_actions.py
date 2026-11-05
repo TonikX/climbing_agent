@@ -52,6 +52,7 @@ async def reply(session, job: Job, value: str, keyboard=None, suffix="", documen
 
 
 async def complete(session, job: Job, intent: Intent | None = None, tokens: int = 0):
+    from app.training_reflection import handle as handle_reflection
     user = await session.scalar(select(User).where(User.id == job.user_id).with_for_update())
     if not user:
         raise HTTPException(404, "Account deleted")
@@ -76,6 +77,8 @@ async def complete(session, job: Job, intent: Intent | None = None, tokens: int 
         await reply(session, job, value, keyboard)
     elif user.status != "active":
         await reply(session, job, "Нужен доступ владельца. Подайте заявку через /start.", [[button("Запросить доступ", "access:request")]])
+    elif await handle_reflection(session, user, job, reply):
+        pass
     elif await handle_catalog(session, user, job, reply):
         pass
     elif command == "training:resume" or command.startswith("rs:"):
@@ -191,13 +194,17 @@ async def complete(session, job: Job, intent: Intent | None = None, tokens: int 
         else:
             for queued in pending:
                 queued.status = "cancelled"
-            if await _active(session, user.id):
+            finished = await _active(session, user.id)
+            if finished:
                 await execute_tool(session, "finish_climbing_training", identity, job.id)
             from app.public_models import DialogState
             draft = await session.get(DialogState, user.id)
             if draft and draft.data.get("form") == "attempt_capture":
                 await session.delete(draft)
             await reply(session, job, "Тренировка завершена.", reply_menu(False))
+            if finished:
+                from app.training_reflection import open_reflection
+                await open_reflection(session, user, job, finished.id, reply)
     elif command in ("/profile", "profile"):
         await reply(session, job, f"👤 {user.name}\nЧасовой пояс: {user.timezone}\nТестовый режим: {'включён' if user.test_mode_enabled else 'выключен'}",
                     [[button("Имя", "profile:name"), button("Часовой пояс", "profile:timezone")], [button("Снаряжение", "gear:menu")],

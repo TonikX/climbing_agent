@@ -294,7 +294,7 @@ async def claim(command: Claim, session: Control):
 
 
 @internal.post("/jobs/{lane}/{item_id}/heartbeat")
-async def heartbeat(lane: Literal["fast", "ai", "delivery"], item_id: str, command: Completion, session: Control):
+async def heartbeat(lane: Literal["fast", "ai", "delivery", "media"], item_id: str, command: Completion, session: Control):
     from datetime import timedelta
     item = await jobs.leased(session, lane, item_id, command.worker_id)
     if lane == "ai":
@@ -306,7 +306,7 @@ async def heartbeat(lane: Literal["fast", "ai", "delivery"], item_id: str, comma
 
 
 @internal.post("/jobs/{lane}/{item_id}/complete")
-async def finish_job(lane: Literal["fast", "ai", "delivery"], item_id: str, command: Completion, session: Control):
+async def finish_job(lane: Literal["fast", "ai", "delivery", "media"], item_id: str, command: Completion, session: Control):
     if lane != "delivery":
         uid = await session.scalar(select(Job.user_id).where(Job.id == item_id))
         await session.scalar(select(User).where(User.id == uid).with_for_update())
@@ -315,19 +315,26 @@ async def finish_job(lane: Literal["fast", "ai", "delivery"], item_id: str, comm
         item.telegram_message_id = command.telegram_message_id
         item.status, item.worker_id, item.lease_until = "succeeded", None, None
     else:
-        if item.lane != lane or (lane == "ai" and command.intent is None) or (lane == "fast" and command.intent is not None):
+        if item.lane != lane or (lane == "ai" and command.intent is None) or (lane != "ai" and command.intent is not None) or (lane != "media" and command.photo_base64 is not None):
             raise HTTPException(422, "Invalid completion lane")
         try:
             async with session.begin_nested():
-                await complete(session, item, command.intent, command.tokens)
+                if lane == "media":
+                    from app.training_reflection import complete_photo
+                    from app.telegram_actions import reply
+                    from app.db import set_user_context
+                    await set_user_context(session, item.user_id)
+                    await complete_photo(session, await session.get(User, item.user_id), item, command.photo_base64, reply)
+                else:
+                    await complete(session, item, command.intent, command.tokens)
                 await session.flush()
-        except HTTPException:
-            await jobs.fail(session, lane, item_id, command.worker_id, "validation_failed", 0)
+        except HTTPException as exc:
+            await jobs.fail(session, lane, item_id, command.worker_id, "validation_failed", 10 if lane == "media" and exc.status_code >= 500 else 0)
     return {"ok": True}
 
 
 @internal.post("/jobs/{lane}/{item_id}/fail")
-async def fail_job(lane: Literal["fast", "ai", "delivery"], item_id: str, command: Failure, session: Control):
+async def fail_job(lane: Literal["fast", "ai", "delivery", "media"], item_id: str, command: Failure, session: Control):
     if lane != "delivery":
         uid = await session.scalar(select(Job.user_id).where(Job.id == item_id))
         await session.scalar(select(User).where(User.id == uid).with_for_update())

@@ -52,6 +52,7 @@ npm run plugin:validate
 - `docs/context-and-token-budget.md` — runtime context, лимиты и измерение токенов.
 - `docs/statistics.md` и `docs/voice-flow.md` — агрегаты и обработка voice.
 - `docs/deployment.md` — воспроизводимое развёртывание из Git.
+- `docs/cloudru-training-media.md` — фотографии и комментарии к тренировкам, закрытый S3 Cloud.ru и очистка файлов.
 - `backend/app/tool_service.py` — транзакционная реализация инструментов бота.
 
 ## Данные

@@ -255,6 +255,22 @@ class RouteAttempt(Base):
     route: Mapped[Route | None] = relationship()
 
 
+class TrainingPhoto(Base):
+    __tablename__ = "training_photos"
+    __table_args__ = (UniqueConstraint("user_id", "training_id", "source_key", name="uq_training_photo_source"),)
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: new_id("photo"))
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    training_id: Mapped[str] = mapped_column(ForeignKey("training_sessions.id", ondelete="CASCADE"), index=True)
+    source_key: Mapped[str] = mapped_column(String(200))
+    source_sha256: Mapped[str] = mapped_column(String(64))
+    object_key: Mapped[str] = mapped_column(Text)
+    thumbnail_key: Mapped[str] = mapped_column(Text)
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    width: Mapped[int] = mapped_column(Integer)
+    height: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+
 class IdempotencyKey(Base):
     __tablename__ = "idempotency_keys"
     __table_args__ = (UniqueConstraint("user_id", "operation", "key", name="uq_idempotency_scope"),)

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { activeTraining, request, type Training } from "./api";
 import * as fixtures from "./demo";
 import "./training-controls.css";
+import { TrainingMemoriesDialog } from "./TrainingMemories";
 
 export function TrainingControls({
   csrf,
@@ -21,6 +22,7 @@ export function TrainingControls({
   onRecord?: () => void;
 }) {
   const [active, setActive] = useState<Training | null>(null);
+  const [completed, setCompleted] = useState<Training | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -79,6 +81,8 @@ export function TrainingControls({
       keys.current.set(fingerprint, crypto.randomUUID());
     try {
       if (demo) {
+        if (mode === "finish" && active)
+          setCompleted({ ...active, status: "completed" });
         setActive(
           mode === "start"
             ? {
@@ -94,12 +98,13 @@ export function TrainingControls({
         );
         setMode(null);
       } else {
-        await request(path, undefined, {
+        const result = await request<Training>(path, undefined, {
           method: "POST",
           csrf,
           body,
           key: keys.current.get(fingerprint),
         });
+        if (mode === "finish") setCompleted(result);
         setMode(null);
         onChanged();
       }
@@ -112,6 +117,18 @@ export function TrainingControls({
   }
   return (
     <section className="training-controls" aria-label="Управление тренировкой">
+      {completed && (
+        <TrainingMemoriesDialog
+          key={completed.id}
+          training={completed}
+          csrf={csrf}
+          demo={demo}
+          onDone={() => {
+            setCompleted(null);
+            onChanged();
+          }}
+        />
+      )}
       <div>
         <strong>
           {loading

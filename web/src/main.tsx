@@ -44,6 +44,7 @@ import { Pyramid } from "./Pyramid";
 import { AttemptForm } from "./AttemptForm";
 import { BelaySummary } from "./BelaySummary";
 import { TrainingControls } from "./TrainingControls";
+import { TrainingMemories } from "./TrainingMemories";
 import { TrainingEdit } from "./TrainingEdit";
 import { AttemptEdit } from "./AttemptEdit";
 import "./bootstrap-theme.css";
@@ -823,9 +824,10 @@ function App() {
                       {selected.physical_state && (
                         <p>Самочувствие: {selected.physical_state}</p>
                       )}
-                      {selected.notes && (
-                        <p className="attempt-note">{selected.notes}</p>
-                      )}
+                      <TrainingMemories key={selected.id + ":" + selected.version} training={selected} csrf={csrf} demo={isDemo}
+                        onChanged={() => {
+                          if (!isDemo) void request<Training>(`/trainings/${encodeURIComponent(selected.id)}`).then(setSelected).catch(() => {});
+                        }} />
                       {selected.attempts.filter((a) => !a.is_test).length ===
                       0 ? (
                         <p className="empty">Реальных попыток пока нет.</p>

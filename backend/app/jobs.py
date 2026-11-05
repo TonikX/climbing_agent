@@ -48,11 +48,15 @@ async def ingest(session, raw: dict) -> dict:
     if menu_command:
         command = MENU_COMMANDS[command]
     voice = msg.voice if not envelope.callback_query else None
+    photo = msg.photo[-1] if not envelope.callback_query and msg.photo else None
     lane = "fast" if menu_command or envelope.callback_query or command.startswith("/") or user.status != "active" else "ai"
     dialog = await session.get(DialogState, user.id)
     if dialog and (dialog.data.get("form") not in ("attempt_manage", "attempt_capture") or dialog.state in ("attempt_value", "attempt_route", "attempt_route_own") or
                    (dialog.state == "catalog_choice" and not voice)):
         lane = "fast"
+    reflection = dialog and dialog.data.get("form") == "training_reflection"
+    if photo:
+        lane, command = ("media", "training:photo") if reflection and user.status == "active" else ("fast", "photo:unselected")
     if not command and not voice:
         lane, command = "fast", "unsupported"
     if lane == "ai":
@@ -69,6 +73,9 @@ async def ingest(session, raw: dict) -> dict:
     active = await session.scalar(select(TrainingSession).where(TrainingSession.user_id == user.id, TrainingSession.status == "active"))
     payload = {"command": command[:8000], "telegram_id": tid, "chat_id": cid, "username": actor.username,
                "mutation": not read_only}
+    if reflection and not envelope.callback_query and not menu_command and not command.startswith("/") and not voice and not photo:
+        payload["reflection_training_id"] = dialog.data["training_id"]
+        payload["reflection_comment"] = True
     if lane == "ai":
         if dialog and dialog.data.get("form") == "attempt_manage":
             if dialog.created_at < now()-timedelta(minutes=5):
@@ -94,6 +101,10 @@ async def ingest(session, raw: dict) -> dict:
         ack.payload = {"callback_id": envelope.callback_query.id}
     if voice:
         payload["voice"] = {"file_id": voice.file_id, "duration": voice.duration, "file_size": voice.file_size}
+    if photo and reflection:
+        payload["photo"] = {"file_id": photo.file_id, "file_size": photo.file_size}
+        payload["caption"] = (msg.caption or "")[:10000]
+        payload["reflection_training_id"] = dialog.data["training_id"]
     job = Job(update_id=incoming.id, user_id=user.id, lane=lane, payload=payload,
               training_id=active.id if active else None, expected_version=active.version if active else None)
     session.add(job)
@@ -145,13 +156,13 @@ async def claim(session, lane: str, worker_id: str):
                     earlier.status.in_(["pending", "processing"]), earlier.sequence < Outbox.sequence)))
     if model is Job:
         # Always lock user before job, matching apply/cancel/delete and preventing deadlocks.
-        fairness = User.last_fast_job_at if lane == "fast" else User.last_ai_job_at
+        fairness = User.last_fast_job_at if lane != "ai" else User.last_ai_job_at
         item = await session.scalar(query.join(User, User.id == Job.user_id).order_by(fairness.asc().nullsfirst(), Job.sequence)
                                     .with_for_update(of=User, skip_locked=True).limit(1))
         if item:
             await session.refresh(item, with_for_update=True)
             user = await session.get(User, item.user_id)
-            setattr(user, "last_fast_job_at" if lane == "fast" else "last_ai_job_at", timestamp)
+            setattr(user, "last_fast_job_at" if lane != "ai" else "last_ai_job_at", timestamp)
     else:
         item = await session.scalar(query.order_by(model.sequence).with_for_update(skip_locked=True).limit(1))
     if not item:
@@ -207,7 +218,7 @@ async def claim(session, lane: str, worker_id: str):
 async def leased(session, lane: str, item_id: str, worker_id: str):
     model = Outbox if lane == "delivery" else Job
     item = await session.scalar(select(model).where(model.id == item_id).with_for_update())
-    if not item or item.status != "processing" or item.worker_id != worker_id or item.lease_until <= now():
+    if not item or (model is Job and item.lane != lane) or item.status != "processing" or item.worker_id != worker_id or item.lease_until <= now():
         raise HTTPException(409, "Lease expired or ownership changed")
     return item
 

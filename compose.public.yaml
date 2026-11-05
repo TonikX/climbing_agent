@@ -90,6 +90,12 @@ services:
       WEB_ORIGIN: ${WEB_ORIGIN:-}
       TELEGRAM_OIDC_CLIENT_ID: ${TELEGRAM_OIDC_CLIENT_ID:-}
       TELEGRAM_OIDC_CLIENT_SECRET: ${TELEGRAM_OIDC_CLIENT_SECRET:-}
+      S3_ENABLED: ${S3_ENABLED:-false}
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-https://s3.cloud.ru}
+      S3_REGION: ${S3_REGION:-ru-central-1}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
     networks: [backend, egress]
     depends_on:
       migrate: {condition: service_completed_successfully}
@@ -130,6 +136,17 @@ services:
     environment:
       INTERNAL_API_KEY: ${INTERNAL_API_KEY}
       API_URL: http://api:8000
+    depends_on:
+      api: {condition: service_healthy}
+
+  worker-media:
+    <<: *runtime
+    command: [python, -m, app.worker, media]
+    environment:
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+      API_URL: http://api:8000
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+    networks: [backend, egress]
     depends_on:
       api: {condition: service_healthy}
 

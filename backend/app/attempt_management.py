@@ -494,6 +494,7 @@ async def attempt_list(session, uid, job, training, start, reply):
         keyboard.extend(active_training_actions(training))
     else:
         keyboard.append([button("📅 Изменить дату",f"td:{training.id}:{training.version}")])
+        keyboard.append([button("📷 Фото и комментарий", "review:open:"+training.id)])
     keyboard.extend([[button("🗑 Выбрать несколько для удаления","am:select")],
                      [button("← Выбрать другую тренировку","trainings:0")]])
     await reply(session,job,overview+"\n\nВыберите пролаз для изменения или опишите изменения через LLM.",keyboard)

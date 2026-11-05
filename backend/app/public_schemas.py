@@ -19,7 +19,7 @@ class Strict(BaseModel):
 
 class Claim(Strict):
     worker_id: str = Field(min_length=1, max_length=100)
-    lane: Literal["fast", "ai", "delivery"]
+    lane: Literal["fast", "ai", "delivery", "media"]
 
 
 class AttemptChanges(Strict):
@@ -80,6 +80,7 @@ class Completion(Strict):
     intent: Intent | None = None
     tokens: int = Field(default=0, ge=0)
     telegram_message_id: int | None = Field(default=None, ge=1)
+    photo_base64: str | None = Field(default=None, max_length=16777216)
 
 
 class Failure(Strict):
