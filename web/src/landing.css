@@ -39,8 +39,26 @@
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   gap: clamp(28px, 6vw, 90px);
   align-items: center;
-  padding-block: clamp(36px, 8vw, 112px);
+  padding-block: clamp(28px, 5vw, 72px);
 }
+.landing-hero-photo {
+  display: block;
+  width: 100%;
+  height: clamp(420px, 51vw, 620px);
+  object-fit: cover;
+  object-position: center 48%;
+  border-radius: 24px;
+}
+.landing-training-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  grid-template-areas: "workflow preview";
+  gap: clamp(24px, 5vw, 64px);
+  align-items: start;
+  margin-bottom: 36px;
+}
+.landing-training-grid .landing-preview { grid-area: preview; }
+.landing-training-grid .landing-workflow { grid-area: workflow; margin-bottom: 0; }
 .landing-kicker {
   color: var(--landing-accent);
   font-size: .8rem;
@@ -155,10 +173,33 @@
 .landing-catalog > svg { flex: none; color: var(--landing-accent); }
 .landing-catalog h2 { margin-bottom: 8px; }
 .landing-catalog p { margin: 0; }
+.landing-photo-section { margin-bottom: 36px; }
+.landing-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.landing-photo-grid img {
+  display: block;
+  width: 100%;
+  height: clamp(180px, 27vw, 310px);
+  object-fit: cover;
+  border-radius: 16px;
+}
+.landing-photo-grid img:nth-child(-n+2) { grid-column: span 2; }
+.landing-photo-grid img:first-child { object-position: center 65%; }
+.landing-photo-grid img:nth-child(2) { object-position: center 63%; }
 .landing-footer { border-top: 1px solid var(--bs-border-color); }
 .landing-notice { margin-top: 12px; }
 @media (max-width: 740px) {
   .landing-hero, .landing-example-grid { grid-template-columns: 1fr; }
+  .landing-hero-photo { height: clamp(320px, 100vw, 510px); }
+  .landing-training-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "preview" "workflow";
+  }
+  .landing-photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .landing-photo-grid img:nth-child(-n+2) { height: clamp(210px, 57vw, 320px); }
   .landing-header { gap: 10px; }
   .landing-header .landing-actions { gap: 10px; }
   .landing-header .theme-toggle span { display: none; }
