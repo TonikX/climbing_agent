@@ -25,6 +25,68 @@ class TrainingMemoriesTest(unittest.IsolatedAsyncioTestCase):
     asyncSetUp = fixtures.AuthPostgresTest.asyncSetUp
     asyncTearDown = fixtures.AuthPostgresTest.asyncTearDown
     login = fixtures.AuthPostgresTest.login
+
+    async def test_post_suggestion_uses_owned_thumbnails_real_stats_and_shared_budget(self):
+        import json
+        import httpx
+        from pydantic import SecretStr
+        from sqlalchemy.ext.asyncio import async_sessionmaker
+        from app.config import get_settings
+        from app.models import RouteAttempt, TrainingSession
+        from app.public_models import Usage
+
+        owner, other = await self.login("7301"), await self.login("7302")
+        tid = await self.make_training(owner)
+        await self.conn.execute(RouteAttempt.__table__.insert(), [
+            {"training_id": tid, "sequence": 1, "attempts": 3, "belay": "lead", "reached_top": True,
+             "clean_ascent": True, "is_test": False, "route_snapshot": {"name": "Engesh", "grade": "6A"}},
+            {"training_id": tid, "sequence": 2, "attempts": 99, "belay": "lead", "reached_top": True,
+             "clean_ascent": True, "is_test": True, "route_snapshot": {"name": "Тестовая трасса"}},
+        ])
+        await self.conn.execute(TrainingSession.__table__.update().where(TrainingSession.id == tid)
+                                .values(notes="Хороший день на скалах"))
+        store = MemoryStore()
+        with patch("app.training_memories.get_store", return_value=store):
+            upload = await self.client.post(f"/api/v1/trainings/{tid}/photos",
+                headers={**owner, "Idempotency-Key": "post-photo"}, content=image_bytes())
+        self.assertEqual(upload.status_code, 201, upload.text)
+        photo_id = upload.json()["id"]
+        calls = []
+
+        def provider(request):
+            calls.append(json.loads(request.content))
+            return httpx.Response(200, json={"choices": [{"message": {"content": "Мой день на скалах."}}],
+                                             "usage": {"total_tokens": 123}})
+
+        cfg = get_settings().model_copy(update={"cloudru_api_key": SecretStr("mock-key"),
+            "ai_daily_budget_units": 1000, "ai_post_reservation_units": 1000})
+        factory = async_sessionmaker(bind=self.conn, join_transaction_mode="create_savepoint", expire_on_commit=False)
+        upstream = httpx.AsyncClient(transport=httpx.MockTransport(provider))
+        endpoint = f"/api/v1/trainings/{tid}/post-suggestion"
+        with (
+            patch("app.training_post_ai.get_settings", return_value=cfg),
+            patch("app.jobs.get_settings", return_value=cfg),
+            patch("app.training_post_ai.ControlSessionFactory", factory),
+            patch("app.training_post_ai.get_store", return_value=store),
+            patch("app.training_post_ai.httpx.AsyncClient", return_value=upstream),
+        ):
+            denied = await self.client.post(endpoint, headers=other, json={"photo_ids": [photo_id]})
+            missing = await self.client.post(endpoint, headers=owner, json={"photo_ids": ["foreign-photo"]})
+            self.assertEqual((denied.status_code, missing.status_code), (404, 404))
+            self.assertFalse(calls)
+            result = await self.client.post(endpoint, headers=owner, json={"photo_ids": [photo_id]})
+            self.assertEqual(result.status_code, 200, result.text)
+            self.assertEqual(result.json()["caption"], "Мой день на скалах.")
+            over_budget = await self.client.post(endpoint, headers=owner, json={"photo_ids": []})
+            self.assertEqual(over_budget.status_code, 429)
+        self.assertEqual(len(calls), 1)
+        content = calls[0]["messages"][1]["content"]
+        facts = json.loads(content[0]["text"])
+        self.assertEqual((facts["attempts"], facts["reached_top"], facts["clean_ascents"]), (3, 1, 1))
+        self.assertEqual(facts["comment"], "Хороший день на скалах")
+        self.assertEqual(facts["clean_routes"], [{"name": "Engesh", "grade": "6A"}])
+        self.assertTrue(content[1]["image_url"]["url"].startswith("data:image/jpeg;base64,"))
+        self.assertEqual(await self.conn.scalar(select(Usage.budget_units).where(Usage.scope == "global")), 1000)
     async def make_training(self, h, *, finish=True):
         r = await self.client.post("/api/v1/trainings", headers=h, json={"date": "2026-11-05"})
         self.assertEqual(r.status_code, 201, r.text)
@@ -32,6 +94,75 @@ class TrainingMemoriesTest(unittest.IsolatedAsyncioTestCase):
         if finish:
             await self.client.post(f"/api/v1/trainings/{tid}/finish", headers=h, json={})
         return tid
+
+    async def test_telegram_post_queues_ordered_photos_for_owner_and_serves_only_leased_selection(self):
+        from app.public_models import Outbox
+
+        owner, other = await self.login("7301"), await self.login("7302")
+        tid = await self.make_training(owner)
+        store = MemoryStore()
+        ids = []
+        with patch("app.training_memories.get_store", return_value=store):
+            for number in range(3):
+                response = await self.client.post(f"/api/v1/trainings/{tid}/photos",
+                    headers={**owner, "Idempotency-Key": f"telegram-photo-{number}"},
+                    content=image_bytes(size=(80 + number, 60)))
+                self.assertEqual(response.status_code, 201, response.text)
+                ids.append(response.json()["id"])
+
+        path = f"/api/v1/trainings/{tid}/telegram-posts"
+        command = {"text": "Пост после тренировки", "photo_ids": [ids[2], ids[0]]}
+        headers = {**owner, "Idempotency-Key": "share-post"}
+        rejected = await self.client.post(path, headers={**other, "Idempotency-Key": "foreign"}, json=command)
+        self.assertEqual(rejected.status_code, 404)
+        result = await self.client.post(path, headers=headers, json=command)
+        self.assertEqual(result.status_code, 202, result.text)
+        repeated = await self.client.post(path, headers=headers, json=command)
+        self.assertEqual(repeated.json(), result.json())
+        row = (await self.conn.execute(select(Outbox.__table__).where(
+            Outbox.payload["post_delivery_id"].astext == result.json()["delivery_id"],
+        ))).mappings().one()
+        self.assertEqual(row["chat_id"], "7301")
+        self.assertEqual(row["payload"]["photo_ids"], [ids[2], ids[0]])
+        self.assertEqual(row["payload"]["text"], command["text"])
+        status_url = f"{path}/{result.json()['delivery_id']}"
+        self.assertEqual((await self.client.get(status_url, headers=owner)).json()["status"], "queued")
+        self.assertEqual((await self.client.get(status_url, headers=other)).status_code, 404)
+
+        internal = {"X-API-Key": "test-auth-key"}
+        worker = {"worker_id": "post-worker"}
+        claim = await self.client.post("/api/v1/internal/jobs/claim", headers=internal,
+                                       json={**worker, "lane": "delivery"})
+        self.assertEqual(claim.json()["item"]["id"], row["id"])
+        photo_url = f"/api/v1/internal/jobs/delivery/{row['id']}/post-photos"
+        denied = await self.client.post(f"{photo_url}/{ids[0]}", headers=internal,
+                                        json={"worker_id": "different-worker"})
+        self.assertEqual(denied.status_code, 409)
+        excluded = await self.client.post(f"{photo_url}/{ids[1]}", headers=internal, json=worker)
+        self.assertEqual(excluded.status_code, 404)
+        with patch("app.photo_storage.get_store", return_value=store):
+            image = await self.client.post(f"{photo_url}/{ids[2]}", headers=internal, json=worker)
+        self.assertEqual(image.status_code, 200, image.text if image.status_code != 200 else "")
+        self.assertEqual(image.headers["content-type"], "image/jpeg")
+        start = await self.client.post(f"/api/v1/internal/jobs/delivery/{row['id']}/post-start",
+                                      headers=internal, json=worker)
+        self.assertEqual(start.status_code, 200, start.text)
+        delivered = await self.client.post(f"/api/v1/internal/jobs/delivery/{row['id']}/complete",
+                                           headers=internal, json={**worker, "telegram_message_id": 123})
+        self.assertEqual(delivered.status_code, 200, delivered.text)
+        self.assertEqual((await self.client.get(status_url, headers=owner)).json()["status"], "sent")
+
+        second = await self.client.post(path, headers={**owner, "Idempotency-Key": "second-post"},
+                                        json={"text": "Другой пост", "photo_ids": []})
+        claim = await self.client.post("/api/v1/internal/jobs/claim", headers=internal,
+                                       json={**worker, "lane": "delivery"})
+        item = f"/api/v1/internal/jobs/delivery/{claim.json()['item']['id']}"
+        self.assertEqual((await self.client.post(item + "/post-start", headers=internal, json=worker)).status_code, 200)
+        lost = await self.client.post(item + "/fail", headers=internal,
+                                      json={**worker, "code": "network_timeout", "retry_seconds": 10})
+        self.assertEqual(lost.status_code, 200, lost.text)
+        status = await self.client.get(f"{path}/{second.json()['delivery_id']}", headers=owner)
+        self.assertEqual(status.json(), {"status": "failed", "error": "telegram_delivery_unconfirmed"})
 
     async def test_comment_is_versioned_and_private_even_without_s3(self):
         a, b = await self.login("7301"), await self.login("7302")

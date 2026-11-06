@@ -12,7 +12,7 @@ import httpx
 from aiogram import Bot
 from aiogram.exceptions import TelegramRetryAfter, TelegramForbiddenError, TelegramNetworkError, TelegramServerError
 from aiohttp import ClientError
-from aiogram.types import BufferedInputFile, InlineKeyboardMarkup, ReplyKeyboardMarkup
+from aiogram.types import BufferedInputFile, InlineKeyboardMarkup, InputMediaPhoto, ReplyKeyboardMarkup
 
 from app.ai_provider import interpret
 from app.config import get_settings
@@ -87,7 +87,27 @@ async def run(lane: str):
                         raw_markup = payload.get("reply_markup")
                         markup_type = ReplyKeyboardMarkup if raw_markup and "keyboard" in raw_markup else InlineKeyboardMarkup
                         markup = markup_type.model_validate(raw_markup) if raw_markup else None
-                        if "callback_id" in payload:
+                        if payload.get("post_delivery_id"):
+                            photos = []
+                            for number, photo_id in enumerate(payload["photo_ids"], 1):
+                                response = await client.post(
+                                    f"/api/v1/internal/jobs/delivery/{item['id']}/post-photos/{photo_id}",
+                                    json={"worker_id": worker_id},
+                                )
+                                response.raise_for_status()
+                                photos.append(BufferedInputFile(response.content, f"photo-{number}.jpg"))
+                            await post(f"jobs/delivery/{item['id']}/post-start", {"worker_id": worker_id})
+                            caption = payload["text"] or None
+                            if len(photos) > 1:
+                                media = [InputMediaPhoto(media=photo, caption=caption if index == 0 else None)
+                                         for index, photo in enumerate(photos)]
+                                sent = (await bot.send_media_group(item["chat_id"], media=media))[0]
+                            elif photos:
+                                sent = await bot.send_photo(item["chat_id"], photo=photos[0], caption=caption)
+                            else:
+                                sent = await bot.send_message(item["chat_id"], payload["text"])
+                            result["telegram_message_id"] = sent.message_id
+                        elif "callback_id" in payload:
                             await bot.answer_callback_query(payload["callback_id"])
                         elif "document" in payload:
                             document = BufferedInputFile(json.dumps(payload["document"], ensure_ascii=False).encode(), "climbing-journal.json")
@@ -97,9 +117,20 @@ async def run(lane: str):
                             sent = await bot.send_message(item["chat_id"], payload["text"], reply_markup=markup,
                                                           entities=payload.get("entities"))
                             result["telegram_message_id"] = sent.message_id
-                    if pulse.done():
+                    confirmed_post = lane == "delivery" and item["payload"].get("post_delivery_id") and result.get("telegram_message_id")
+                    if pulse.done() and not confirmed_post:
                         pulse.result()  # Do not apply a result after heartbeat failure.
-                    await post(f"jobs/{lane}/{item['id']}/complete", result)
+                    complete_path = f"jobs/{lane}/{item['id']}/complete"
+                    for attempt in range(3 if confirmed_post else 1):
+                        try:
+                            await post(complete_path, result)
+                            break
+                        except (httpx.TransportError, httpx.HTTPStatusError) as exc:
+                            if not confirmed_post or attempt == 2 or (
+                                isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code < 500
+                            ):
+                                raise
+                            await asyncio.sleep(1)
                     log.info("completed lane=%s item=%s", lane, item["id"])
                 except TelegramRetryAfter as exc:
                     retry, code = min(int(exc.retry_after)+1, 3600), "telegram_rate_limit"

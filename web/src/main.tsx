@@ -810,7 +810,7 @@ function App() {
                         </div>
                         <div className="training-buttons">
                           {selected.status === "completed" && (
-                            <TrainingPost key={selected.id} training={selected} demo={isDemo} />
+                            <TrainingPost key={selected.id} training={selected} demo={isDemo} csrf={csrf} />
                           )}
                           <button
                             className="btn btn-outline-secondary"

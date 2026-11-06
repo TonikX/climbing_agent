@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     audio_max_seconds: int = 120
     ai_queue_per_user: int = 3
     ai_daily_budget_units: int = 0
+    ai_post_reservation_units: int = 1000
     ai_call_reservation_units: int = 0
     api_url: str = "http://api:8000"
     web_origin: str = ""

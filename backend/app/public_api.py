@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -297,10 +297,46 @@ async def claim(command: Claim, session: Control):
 async def heartbeat(lane: Literal["fast", "ai", "delivery", "media"], item_id: str, command: Completion, session: Control):
     from datetime import timedelta
     item = await jobs.leased(session, lane, item_id, command.worker_id)
-    if lane == "ai":
+    if lane == "ai" or (lane == "delivery" and item.payload.get("post_delivery_id")):
         active = await session.scalar(select(User.status).where(User.id == item.user_id))
         if active != "active":
             raise HTTPException(403, "AI access revoked")
+    item.lease_until = jobs.now() + timedelta(seconds=120)
+    return {"ok": True}
+
+
+@internal.post("/jobs/delivery/{item_id}/post-photos/{photo_id}")
+async def delivery_post_photo(item_id: str, photo_id: str, command: Completion, session: Control):
+    import asyncio
+    from app.db import set_user_context
+    from app.photo_storage import get_store, telegram_photo
+    from app.training_memories import selected_photos
+
+    item = await jobs.leased(session, "delivery", item_id, command.worker_id)
+    if not item.payload.get("post_delivery_id") or photo_id not in item.payload.get("photo_ids", []):
+        raise HTTPException(404, "Photo is not part of this delivery")
+    if await session.scalar(select(User.status).where(User.id == item.user_id)) != "active":
+        raise HTTPException(403, "Delivery access revoked")
+    await set_user_context(session, item.user_id)
+    photo, = await selected_photos(session, item.user_id, item.payload["training_id"], [photo_id])
+    try:
+        image = await asyncio.to_thread(lambda: telegram_photo(get_store().get(photo.object_key)))
+    except Exception:
+        raise HTTPException(503, "Photo temporarily unavailable") from None
+    return Response(image, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@internal.post("/jobs/delivery/{item_id}/post-start")
+async def start_post_delivery(item_id: str, command: Completion, session: Control):
+    from datetime import timedelta
+
+    item = await jobs.leased(session, "delivery", item_id, command.worker_id)
+    if not item.payload.get("post_delivery_id") or item.payload.get("post_sending"):
+        raise HTTPException(409, "Post delivery cannot be started")
+    if await session.scalar(select(User.status).where(User.id == item.user_id)) != "active":
+        raise HTTPException(403, "Delivery access revoked")
+    # Telegram has no idempotency key. A lost response must not trigger a second send.
+    item.payload = {**item.payload, "post_sending": True}
     item.lease_until = jobs.now() + timedelta(seconds=120)
     return {"ok": True}
 

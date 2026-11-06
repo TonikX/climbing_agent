@@ -1,21 +1,25 @@
-"""Owner-only training reflection and photo API. No LLM calls."""
+"""Owner-only training reflection, photo storage and opt-in post generation."""
 import asyncio
 import hashlib
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
-from app.db import get_session
+from app.db import get_control_session, get_session, set_user_context
+from app.idempotency import run_mutation
 from app.models import TrainingSession, TrainingPhoto, User, new_id
 from app.photo_storage import get_store, prepare_photo, MAX_UPLOAD_BYTES, MAX_PHOTOS, MAX_USER_BYTES, PREFIX
 from app.security import current_user_id
+from app.training_post_ai import MAX_POST_PHOTOS, generate_caption, post_facts
+from app.public_models import Outbox
 
 router = APIRouter(prefix="/api/v1/trainings", tags=["training media"])
 Session = Annotated[AsyncSession, Depends(get_session, scope="function")]
+Control = Annotated[AsyncSession, Depends(get_control_session, scope="function")]
 Uid = Annotated[str, Depends(current_user_id)]
 
 
@@ -46,6 +50,89 @@ async def memories(session, training):
 class CommentPatch(BaseModel):
     expected_version: int = Field(ge=1)
     comment: str = Field(max_length=10000)
+
+
+class PostSuggestionRequest(BaseModel):
+    photo_ids: list[Annotated[str, StringConstraints(min_length=1, max_length=100)]] = Field(
+        default_factory=list, max_length=MAX_POST_PHOTOS,
+    )
+
+
+async def selected_photos(session, uid, tid, photo_ids):
+    ids = list(dict.fromkeys(photo_ids))
+    if not ids:
+        return []
+    photos = (await session.scalars(select(TrainingPhoto).where(
+        TrainingPhoto.user_id == uid, TrainingPhoto.training_id == tid, TrainingPhoto.id.in_(ids),
+    ))).all()
+    by_id = {photo.id: photo for photo in photos}
+    if len(by_id) != len(ids):
+        raise HTTPException(404, "Фотография не найдена")
+    return [by_id[photo_id] for photo_id in ids]
+
+
+@router.post("/{tid}/post-suggestion")
+async def suggest_post(tid: str, command: PostSuggestionRequest, session: Session, uid: Uid):
+    training = await owned(session, uid, tid)
+    if training.status != "completed":
+        raise HTTPException(409, "Сначала завершите тренировку")
+    photos = await selected_photos(session, uid, tid, command.photo_ids)
+    facts = await post_facts(session, training)
+    return {"caption": await generate_caption(uid, facts, [photo.thumbnail_key for photo in photos])}
+
+
+class TelegramPostRequest(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+    photo_ids: list[Annotated[str, StringConstraints(min_length=1, max_length=100)]] = Field(
+        default_factory=list, max_length=MAX_PHOTOS,
+    )
+
+
+@router.post("/{tid}/telegram-posts", status_code=202)
+async def enqueue_telegram_post(tid: str, command: TelegramPostRequest, session: Control, uid: Uid,
+                                key: Annotated[str, Header(alias="Idempotency-Key")]):
+    from app.public_api import own_telegram_id
+
+    await set_user_context(session, uid)
+
+    async def enqueue():
+        training = await owned(session, uid, tid)
+        if training.status != "completed":
+            raise HTTPException(409, "Сначала завершите тренировку")
+        photos = await selected_photos(session, uid, tid, command.photo_ids)
+        chat_id = await own_telegram_id(session, uid)
+        delivery_id = new_id("post")
+        ids = [photo.id for photo in photos]
+        caption_fits = len(command.text.encode("utf-16-le")) // 2 <= 1024
+        parts = []
+        if not ids or not caption_fits:
+            parts.append({"text": command.text, "photo_ids": []})
+        for offset in range(0, len(ids), 10):
+            parts.append({"text": command.text if offset == 0 and caption_fits else "",
+                          "photo_ids": ids[offset:offset + 10]})
+        for index, part in enumerate(parts):
+            session.add(Outbox(user_id=uid, chat_id=chat_id, dedupe_key=f"{delivery_id}:{index}",
+                               payload={**part, "post_delivery_id": delivery_id, "training_id": tid}))
+        return {"delivery_id": delivery_id}
+
+    return await run_mutation(session, uid, f"telegram-post:{tid}", key, command.model_dump(), enqueue, status=202)
+
+
+@router.get("/{tid}/telegram-posts/{delivery_id}")
+async def telegram_post_status(tid: str, delivery_id: str, session: Control, uid: Uid):
+    rows = (await session.execute(select(Outbox.status, Outbox.error_code).where(
+        Outbox.user_id == uid, Outbox.payload["post_delivery_id"].astext == delivery_id,
+        Outbox.payload["training_id"].astext == tid,
+    ))).all()
+    if not rows:
+        raise HTTPException(404, "Отправка не найдена")
+    if any(status in ("pending", "processing") for status, _ in rows):
+        return {"status": "queued"}
+    sent = sum(status == "succeeded" for status, _ in rows)
+    if sent == len(rows):
+        return {"status": "sent"}
+    return {"status": "partial" if sent else "failed",
+            "error": next((code for _, code in rows if code), None)}
 
 
 @router.get("/{tid}/memories")

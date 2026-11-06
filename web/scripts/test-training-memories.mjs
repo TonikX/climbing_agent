@@ -9,6 +9,9 @@ globalThis.window = dom.window;
 globalThis.document = dom.window.document;
 globalThis.HTMLElement = dom.window.HTMLElement;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+dom.window.HTMLDialogElement.prototype.showModal ??= function () {
+  this.open = true;
+};
 const React = await import("react");
 const { createRoot } = await import("react-dom/client");
 const moduleUrl = (source, jsx) =>
@@ -52,6 +55,105 @@ const compiled = ts
 const { TrainingMemories } = await import(
   "data:text/javascript;base64," + Buffer.from(compiled).toString("base64")
 );
+
+test("post sends selected photos in the edited order and keeps the caption until a suggestion is accepted", async () => {
+  const builder = moduleUrl(
+    await readFile(new URL("../src/training-post.ts", import.meta.url), "utf8"),
+  );
+  const postSource = (
+    await readFile(new URL("../src/TrainingPost.tsx", import.meta.url), "utf8")
+  )
+    .replace('"./api"', JSON.stringify(api))
+    .replace('"./training-post"', JSON.stringify(builder));
+  const postJs = ts
+    .transpileModule(postSource, {
+      compilerOptions: {
+        target: ts.ScriptTarget.ES2022,
+        module: ts.ModuleKind.ES2022,
+        jsx: ts.JsxEmit.ReactJSX,
+      },
+    })
+    .outputText.replaceAll(
+      '"react"',
+      JSON.stringify(import.meta.resolve("react")),
+    )
+    .replaceAll(
+      '"react/jsx-runtime"',
+      JSON.stringify(import.meta.resolve("react/jsx-runtime")),
+    );
+  const { TrainingPost } = await import(
+    "data:text/javascript;base64," + Buffer.from(postJs).toString("base64")
+  );
+  const original = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    if (url.endsWith("/memories")) {
+      return Response.json({
+        photos: ["a", "b", "c"].map((id) => ({
+          id,
+          image_url: `/photo/${id}`,
+          thumbnail_url: `/thumbnail/${id}`,
+        })),
+      });
+    }
+    if (options.method === "POST") {
+      calls.push({ url, body: JSON.parse(options.body) });
+      return Response.json(
+        url.endsWith("/post-suggestion")
+          ? { caption: "Вариант AI" }
+          : { delivery_id: "post-1" },
+      );
+    }
+    return Response.json({ status: "sent" });
+  };
+  const root = createRoot(document.getElementById("root"));
+  const click = async (name) => {
+    const button = [...document.querySelectorAll("button")].find(
+      (item) =>
+        (item.getAttribute("aria-label") || item.textContent.trim()) === name,
+    );
+    assert.ok(button, name);
+    await React.act(async () => button.click());
+  };
+  try {
+    await React.act(async () =>
+      root.render(
+        React.createElement(TrainingPost, {
+          training: {
+            id: "training-1",
+            local_date: "2026-11-06",
+            environment: "outdoor",
+            attempts: [],
+          },
+          demo: false,
+          csrf: "csrf",
+        }),
+      ),
+    );
+    await click("Создать пост");
+    await React.act(async () => {
+      for (const photo of document.querySelectorAll('input[type="checkbox"]'))
+        photo.click();
+    });
+    await click("Передвинуть фото 3 выше");
+    await click("Передвинуть фото 2 выше");
+    await click("Убрать фото 3 из поста");
+    const originalCaption = document.querySelector("textarea").value;
+    await click("Предложить текст с AI");
+    assert.deepEqual(calls[0].body.photo_ids, ["c", "a"]);
+    assert.equal(document.querySelector("textarea").value, originalCaption);
+    await click("Использовать этот текст");
+    await click("Отправить в Telegram");
+    assert.deepEqual(calls[1].body, {
+      text: "Вариант AI",
+      photo_ids: ["c", "a"],
+    });
+    assert.match(document.body.textContent, /Пост отправлен в Telegram/);
+  } finally {
+    await React.act(async () => root.unmount());
+    globalThis.fetch = original;
+  }
+});
 
 test("retrying a failed comment save preserves the draft and retries PATCH", async () => {
   const original = globalThis.fetch;

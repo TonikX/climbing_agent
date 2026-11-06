@@ -55,6 +55,21 @@ def prepare_photo(raw: bytes) -> PreparedPhoto:
         raise HTTPException(422, "Не удалось прочитать фотографию") from None
 
 
+def telegram_photo(raw: bytes) -> bytes:
+    with Image.open(BytesIO(raw)) as source:
+        image = source.convert("RGB")
+    image.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
+    width, height = image.size
+    size = (max(width, (height + 19) // 20), max(height, (width + 19) // 20))
+    if size != image.size:
+        canvas = Image.new("RGB", size, "white")
+        canvas.paste(image, ((size[0] - width) // 2, (size[1] - height) // 2))
+        image = canvas
+    out = BytesIO()
+    image.save(out, "JPEG", quality=85)
+    return out.getvalue()
+
+
 class S3Store:
     def __init__(self, cfg):
         if not cfg.s3_enabled or not all((cfg.s3_endpoint_url.startswith("https://"), cfg.s3_bucket,

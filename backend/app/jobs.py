@@ -119,6 +119,14 @@ async def reserve_ai(session, job: Job, user: User) -> None:
     duration = int((job.payload.get("voice") or {}).get("duration", 0))
     if duration > cfg.audio_max_seconds or int((job.payload.get("voice") or {}).get("file_size") or 0) > 8_000_000:
         raise HTTPException(429, "Voice message is too long")
+    cost = cfg.ai_call_reservation_units * (2 if job.payload.get("voice") else 1)
+    job.reservation_day = await reserve_ai_quota(session, user, cost=cost, duration=duration)
+
+
+async def reserve_ai_quota(session, user: User, *, cost: int, duration: int = 0) -> str:
+    cfg = get_settings()
+    if user.status != "active":
+        raise HTTPException(403, "Access requires approval")
     day = now().strftime("%Y-%m-%d")
     # Consistent global/user lock order; reservations are charged conservatively even after crashes.
     values = []
@@ -127,7 +135,6 @@ async def reserve_ai(session, job: Job, user: User) -> None:
                               requests=0, audio_seconds=0, budget_units=0, tokens=0).on_conflict_do_nothing())
         values.append(await session.scalar(select(Usage).where(Usage.scope == scope, Usage.day == day).with_for_update()))
     global_usage, personal = values
-    cost = cfg.ai_call_reservation_units * (2 if job.payload.get("voice") else 1)
     if cfg.ai_daily_budget_units <= 0 or cost <= 0 or global_usage.budget_units + cost > cfg.ai_daily_budget_units:
         raise HTTPException(429, "AI budget is unavailable or exhausted")
     if personal.requests >= cfg.ai_daily_requests or personal.audio_seconds + duration > cfg.audio_daily_seconds:
@@ -135,7 +142,7 @@ async def reserve_ai(session, job: Job, user: User) -> None:
     personal.requests += 1
     personal.audio_seconds += duration
     global_usage.budget_units += cost
-    job.reservation_day = day
+    return day
 
 
 async def claim(session, lane: str, worker_id: str):
@@ -166,6 +173,10 @@ async def claim(session, lane: str, worker_id: str):
     else:
         item = await session.scalar(query.order_by(model.sequence).with_for_update(skip_locked=True).limit(1))
     if not item:
+        return None
+    if model is Outbox and item.payload.get("post_sending"):
+        item.status, item.error_code = "failed", "telegram_delivery_unconfirmed"
+        item.worker_id, item.lease_until = None, None
         return None
     if model is Outbox and "document" in item.payload and item.created_at < timestamp-timedelta(days=1):
         item.status, item.error_code = "cancelled", "export_expired"
@@ -225,6 +236,13 @@ async def leased(session, lane: str, item_id: str, worker_id: str):
 
 async def fail(session, lane: str, item_id: str, worker_id: str, code: str, retry_seconds: int):
     item = await leased(session, lane, item_id, worker_id)
+    if isinstance(item, Outbox) and item.payload.get("post_sending"):
+        if code == "telegram_rate_limit":
+            item.payload = {**item.payload, "post_sending": False}
+        else:
+            retry_seconds = 0
+            if code != "telegram_forbidden":
+                code = "telegram_delivery_unconfirmed"
     item.error_code, item.worker_id, item.lease_until = code, None, None
     item.status = "pending" if retry_seconds and item.retries < 5 else "failed"
     item.available_at = now() + timedelta(seconds=retry_seconds)
