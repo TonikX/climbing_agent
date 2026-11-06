@@ -6,6 +6,7 @@ const botUrl = "https://t.me/anton_climbing_bot";
 
 const tripPhotos = [
   ["climbing-wall", "Скалолаз на широкой скальной стене", 1280, 720],
+  ["climber-above-valley", "Скалолаз с верёвкой на скале над горной долиной", 512, 911],
   ["mountain-valley", "Горная долина с извилистой рекой", 512, 911],
   ["on-rope", "Скалолаз в каске на верёвке у скалы", 512, 911],
   ["rock-face", "Вид снизу на скальную стену", 512, 911],
@@ -57,17 +58,6 @@ export function LandingPage({
             </div>
             <p className="landing-caption">Доступ подтверждается вручную. Демо открывается без входа.</p>
           </div>
-          <img
-            className="landing-hero-photo"
-            src="/landing/climber-above-valley.webp"
-            alt="Скалолаз с верёвкой на скале над горной долиной"
-            width={512}
-            height={911}
-            fetchPriority="high"
-          />
-        </section>
-
-        <div className="landing-training-grid">
           <section className="landing-preview" aria-labelledby="landing-preview-title">
             <h2 id="landing-preview-title">Тренировка от старта до итогов</h2>
             <div className="landing-preview-stage">
@@ -96,34 +86,7 @@ export function LandingPage({
               <p>3 трассы до конца, из них 2 чисто (флэш и редпоинт).</p>
             </div>
           </section>
-
-          <section className="landing-workflow" aria-labelledby="landing-workflow-heading">
-            <p className="landing-kicker">Как пользоваться</p>
-            <h2 id="landing-workflow-heading">От первой попытки до итогов выезда</h2>
-            <ol>
-              <li>
-                <h3>Начни тренировку</h3>
-                <p>В меню бота нажми «Начать тренировку» и выбери, где лазишь — на скалах или на скалодроме. На сайте тренировку можно начать из личного обзора.</p>
-              </li>
-              <li>
-                <h3>Записывай пролазы по ходу тренировки</h3>
-                <p>Нажми «Записать пролаз» и отправь текст или голосовое. Укажи трассу и страховку. Бот предложит похожие маршруты из каталога и уточнит недостающие данные. Стиль, число попыток и результат можно добавить сразу.</p>
-              </li>
-              <li>
-                <h3>Заверши тренировку и посмотри итоги</h3>
-                <p>Нажми «Завершить тренировку». В боте открой «Статистика» → «Последняя тренировка», чтобы увидеть итоги. В журнале на сайте можно посмотреть все попытки, добавить комментарий и фотографии.</p>
-              </li>
-              <li>
-                <h3>Отслеживай прогресс</h3>
-                <p>Открой «Обзор» на сайте. Сравнивай периоды, смотри, сколько тренировок и пролазов записал, и разбирай результаты по категориям, стилям и страховке.</p>
-              </li>
-              <li>
-                <h3>Подготовь пост</h3>
-                <p>Открой завершённую тренировку или отметь несколько в журнале и нажми «Создать пост в социальных сетях». Сгенерируй черновик, отредактируй текст, расставь фотографии и отправь пост себе в Telegram.</p>
-              </li>
-            </ol>
-          </section>
-        </div>
+        </section>
 
         <section className="landing-catalog" aria-labelledby="landing-catalog-heading">
           <MapPin size={25} aria-hidden="true" />
