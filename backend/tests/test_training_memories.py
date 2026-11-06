@@ -26,7 +26,7 @@ class TrainingMemoriesTest(unittest.IsolatedAsyncioTestCase):
     asyncTearDown = fixtures.AuthPostgresTest.asyncTearDown
     login = fixtures.AuthPostgresTest.login
 
-    async def test_post_suggestion_uses_owned_thumbnails_real_stats_and_shared_budget(self):
+    async def test_post_suggestion_uses_text_only_real_stats_and_shared_budget(self):
         import json
         import httpx
         from pydantic import SecretStr
@@ -65,12 +65,6 @@ class TrainingMemoriesTest(unittest.IsolatedAsyncioTestCase):
         ])
         await self.conn.execute(TrainingSession.__table__.update().where(TrainingSession.id == tid)
                                 .values(notes="Хороший день на скалах"))
-        store = MemoryStore()
-        with patch("app.training_memories.get_store", return_value=store):
-            upload = await self.client.post(f"/api/v1/trainings/{tid}/photos",
-                headers={**owner, "Idempotency-Key": "post-photo"}, content=image_bytes())
-        self.assertEqual(upload.status_code, 201, upload.text)
-        photo_id = upload.json()["id"]
         calls = []
 
         def provider(request):
@@ -79,6 +73,7 @@ class TrainingMemoriesTest(unittest.IsolatedAsyncioTestCase):
                                              "usage": {"total_tokens": 123}})
 
         cfg = get_settings().model_copy(update={"cloudru_api_key": SecretStr("mock-key"),
+            "cloudru_model": "deepseek-ai/DeepSeek-V4-Flash",
             "ai_daily_budget_units": 1000, "ai_post_reservation_units": 1000})
         factory = async_sessionmaker(bind=self.conn, join_transaction_mode="create_savepoint", expire_on_commit=False)
         upstream = httpx.AsyncClient(transport=httpx.MockTransport(provider))
@@ -87,21 +82,23 @@ class TrainingMemoriesTest(unittest.IsolatedAsyncioTestCase):
             patch("app.training_post_ai.get_settings", return_value=cfg),
             patch("app.jobs.get_settings", return_value=cfg),
             patch("app.training_post_ai.ControlSessionFactory", factory),
-            patch("app.training_post_ai.get_store", return_value=store),
+            patch("app.training_memories.get_store", side_effect=AssertionError("Caption must not access photos")),
             patch("app.training_post_ai.httpx.AsyncClient", return_value=upstream),
         ):
-            denied = await self.client.post(endpoint, headers=other, json={"photo_ids": [photo_id]})
-            missing = await self.client.post(endpoint, headers=owner, json={"photo_ids": ["foreign-photo"]})
-            self.assertEqual((denied.status_code, missing.status_code), (404, 404))
+            denied = await self.client.post(endpoint, headers=other)
+            self.assertEqual(denied.status_code, 404)
             self.assertFalse(calls)
-            result = await self.client.post(endpoint, headers=owner, json={"photo_ids": [photo_id]})
+            result = await self.client.post(endpoint, headers=owner, json={"photo_ids": ["legacy-photo-id"]})
             self.assertEqual(result.status_code, 200, result.text)
             self.assertEqual(result.json()["caption"], "Мой день на скалах.")
-            over_budget = await self.client.post(endpoint, headers=owner, json={"photo_ids": []})
+            over_budget = await self.client.post(endpoint, headers=owner)
             self.assertEqual(over_budget.status_code, 429)
         self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0]["model"], cfg.cloudru_model)
         content = calls[0]["messages"][1]["content"]
-        facts = json.loads(content[0]["text"])
+        self.assertIsInstance(content, str)
+        self.assertNotIn("legacy-photo-id", content)
+        facts = json.loads(content)
         self.assertEqual((facts["attempts"], facts["routes_tried"], facts["routes_reached_top"],
                           facts["routes_clean"]), (6, 2, 2, 1))
         self.assertEqual(facts["comment"], "Хороший день на скалах")
@@ -111,7 +108,6 @@ class TrainingMemoriesTest(unittest.IsolatedAsyncioTestCase):
                          [("Engesh", "lead", True, "redpoint", "Кебап"),
                           ("Другая трасса", "top_rope", False, "with_hangs", "Кебап"),
                           ("Engesh", "top_rope", True, None, "Кебап")])
-        self.assertTrue(content[1]["image_url"]["url"].startswith("data:image/jpeg;base64,"))
         self.assertEqual(await self.conn.scalar(select(Usage.budget_units).where(Usage.scope == "global")), 1000)
     async def make_training(self, h, *, finish=True):
         r = await self.client.post("/api/v1/trainings", headers=h, json={"date": "2026-11-05"})

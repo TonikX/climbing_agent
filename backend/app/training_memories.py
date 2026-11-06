@@ -14,7 +14,7 @@ from app.idempotency import run_mutation
 from app.models import TrainingSession, TrainingPhoto, User, new_id
 from app.photo_storage import get_store, prepare_photo, MAX_UPLOAD_BYTES, MAX_PHOTOS, MAX_USER_BYTES, PREFIX
 from app.security import current_user_id
-from app.training_post_ai import MAX_POST_PHOTOS, generate_caption, post_facts
+from app.training_post_ai import generate_caption, post_facts
 from app.public_models import Outbox
 
 router = APIRouter(prefix="/api/v1/trainings", tags=["training media"])
@@ -52,12 +52,6 @@ class CommentPatch(BaseModel):
     comment: str = Field(max_length=10000)
 
 
-class PostSuggestionRequest(BaseModel):
-    photo_ids: list[Annotated[str, StringConstraints(min_length=1, max_length=100)]] = Field(
-        default_factory=list, max_length=MAX_POST_PHOTOS,
-    )
-
-
 async def selected_photos(session, uid, tid, photo_ids):
     ids = list(dict.fromkeys(photo_ids))
     if not ids:
@@ -72,13 +66,12 @@ async def selected_photos(session, uid, tid, photo_ids):
 
 
 @router.post("/{tid}/post-suggestion")
-async def suggest_post(tid: str, command: PostSuggestionRequest, session: Session, uid: Uid):
+async def suggest_post(tid: str, session: Session, uid: Uid):
     training = await owned(session, uid, tid)
     if training.status != "completed":
         raise HTTPException(409, "Сначала завершите тренировку")
-    photos = await selected_photos(session, uid, tid, command.photo_ids)
     facts = await post_facts(session, training)
-    return {"caption": await generate_caption(uid, facts, [photo.thumbnail_key for photo in photos])}
+    return {"caption": await generate_caption(uid, facts)}
 
 
 class TelegramPostRequest(BaseModel):

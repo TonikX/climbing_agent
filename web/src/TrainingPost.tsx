@@ -195,7 +195,7 @@ function PostDialog({
       const result = await request<{ caption: string }>(
         `/trainings/${encodeURIComponent(training.id)}/post-suggestion`,
         abort.signal,
-        { method: "POST", csrf, body: { photo_ids: selected.slice(0, 3) } },
+        { method: "POST", csrf },
       );
       if (!abort.signal.aborted) setSuggestion(result.caption);
     } catch (error) {
@@ -205,9 +205,9 @@ function PostDialog({
         status === 429
           ? "Дневной лимит AI исчерпан или бюджет пока не настроен."
           : status === 503
-            ? "AI или хранилище фотографий временно недоступны."
+            ? "AI временно недоступен."
             : status === 404
-              ? "Одно из выбранных фото больше недоступно. Откройте черновик заново."
+              ? "Тренировка недоступна. Откройте черновик заново."
               : "Не удалось получить вариант от AI. Попробуйте позже.",
       );
     } finally {
@@ -358,13 +358,12 @@ function PostDialog({
       {!demo && (
         <section className="mb-3" aria-label="Текст с AI">
           <p>
-            Cloud.ru обработает сохранённый комментарий, статистику и первые три
-            выбранных фото. Для анализа используются миниатюры.
+            DeepSeek подготовит текст по сохранённому комментарию и данным тренировки.
           </p>
           <button
             type="button"
             className="btn btn-outline-primary"
-            disabled={generating || loading || !csrf}
+            disabled={generating || !csrf}
             onClick={suggest}
           >
             {generating ? "Готовим вариант…" : "Предложить текст с AI"}
