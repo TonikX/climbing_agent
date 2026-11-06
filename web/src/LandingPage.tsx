@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUpRight, Check, Image, Mountain, Send } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Check, Image, MapPin, Mountain, Send } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 import "./landing.css";
 
@@ -36,9 +36,9 @@ export function LandingPage({
             <p className="landing-kicker">Личный журнал скалолаза</p>
             <h1>Запоминай пролазы. Следи за прогрессом.</h1>
             <p className="landing-lead">
-              Запиши пролаз голосом или текстом в Telegram. Трассы, попытки,
-              стиль и страховка останутся в личном журнале, чтобы ты мог
-              сравнивать тренировки на скалах и в зале.
+              Веди журнал тренировок на скалах и в зале. Записывай пролазы
+              голосом или текстом в Telegram, сравнивай результаты на сайте
+              и собирай посты с фотографиями после тренировки или выезда.
             </p>
             <div className="landing-actions">
               <a className="landing-cta" href={botUrl}>
@@ -48,8 +48,13 @@ export function LandingPage({
             </div>
             <p className="landing-caption">Доступ подтверждается вручную. Демо открывается без входа.</p>
           </div>
-          <div className="landing-preview" aria-label="Пример записи пролаза и статистики">
-            <div className="landing-preview-label"><Send size={16} aria-hidden="true" /> Сообщение в Telegram</div>
+          <section className="landing-preview" aria-labelledby="landing-preview-title">
+            <h2 id="landing-preview-title">Тренировка от старта до итогов</h2>
+            <div className="landing-preview-stage">
+              <strong>17:20 · Начать тренировку</strong>
+              <small>На скалах · Тырныауз, сектор Ренессанс</small>
+            </div>
+            <div className="landing-preview-label"><Send size={16} aria-hidden="true" /> Записать пролаз</div>
             <p className="landing-bubble">Тырныауз, сектор Ренессанс. «Ангельская пыль» 6А, флэш с нижней.</p>
             <ArrowDown className="landing-flow-arrow" size={20} aria-hidden="true" />
             <div className="landing-saved">
@@ -57,11 +62,52 @@ export function LandingPage({
               <strong>Ангельская пыль <span>6А</span></strong>
               <small>Флэш · Нижняя страховка</small>
             </div>
+            <div className="landing-preview-stage">
+              <strong>18:55 · Завершить тренировку</strong>
+              <small>Статистика последней тренировки · 1 ч 35 мин</small>
+            </div>
             <dl className="landing-metrics">
-              <div><dt>Тренировки</dt><dd>8</dd></div>
-              <div><dt>Пролазы</dt><dd>24</dd></div>
+              <div><dt>Трассы</dt><dd>4</dd></div>
+              <div><dt>Попытки</dt><dd>7</dd></div>
+              <div><dt>Долез до конца</dt><dd>3</dd></div>
+              <div><dt>Пролез чисто</dt><dd>2</dd></div>
             </dl>
-            <span className="landing-caption">Пример личного обзора</span>
+            <span className="landing-caption">Пример сводки одной тренировки</span>
+          </section>
+        </section>
+
+        <section className="landing-workflow" aria-labelledby="landing-workflow-heading">
+          <p className="landing-kicker">Как пользоваться</p>
+          <h2 id="landing-workflow-heading">От первой попытки до итогов выезда</h2>
+          <ol>
+            <li>
+              <h3>Начни тренировку</h3>
+              <p>В меню бота нажми «Начать тренировку» и выбери, где лазишь — на скалах или на скалодроме. На сайте тренировку можно начать из личного обзора.</p>
+            </li>
+            <li>
+              <h3>Записывай пролазы по ходу тренировки</h3>
+              <p>Нажми «Записать пролаз» и отправь текст или голосовое. Укажи трассу и страховку. Бот предложит похожие маршруты из каталога и уточнит недостающие данные. Стиль, число попыток и результат можно добавить сразу.</p>
+            </li>
+            <li>
+              <h3>Заверши тренировку и посмотри итоги</h3>
+              <p>Нажми «Завершить тренировку». В боте открой «Статистика» → «Последняя тренировка», чтобы увидеть итоги. В журнале на сайте можно посмотреть все попытки, добавить комментарий и фотографии.</p>
+            </li>
+            <li>
+              <h3>Отслеживай прогресс</h3>
+              <p>Открой «Обзор» на сайте. Сравнивай периоды, смотри, сколько тренировок и пролазов записал, и разбирай результаты по категориям, стилям и страховке.</p>
+            </li>
+            <li>
+              <h3>Подготовь пост</h3>
+              <p>Открой завершённую тренировку или отметь несколько в журнале и нажми «Создать пост в социальных сетях». Сгенерируй черновик, отредактируй текст, расставь фотографии и отправь пост себе в Telegram.</p>
+            </li>
+          </ol>
+        </section>
+
+        <section className="landing-catalog" aria-labelledby="landing-catalog-heading">
+          <MapPin size={25} aria-hidden="true" />
+          <div>
+            <h2 id="landing-catalog-heading">Каталог трасс России и Турции</h2>
+            <p>В каталоге уже собрано много скальных маршрутов в обеих странах. При записи пролаза можно найти район, сектор и трассу по названию. Если нужной трассы ещё нет, её можно добавить вручную.</p>
           </div>
         </section>
 
