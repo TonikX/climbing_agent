@@ -109,3 +109,27 @@
 
 .training-dialog .capture-catalog > label { display: block; margin-bottom: 0; }
 .training-dialog .capture-search input { width: 100%; min-width: 0; }
+.training-list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.training-list-row > input {
+  flex: none;
+  margin: 0;
+}
+.training-list-row > .training-row {
+  min-width: 0;
+}
+.social-post-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.btn.social-post-button {
+  font-size: 1rem;
+  font-weight: 700;
+  padding: 12px 20px;
+}

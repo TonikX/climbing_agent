@@ -56,7 +56,7 @@ const { TrainingMemories } = await import(
   "data:text/javascript;base64," + Buffer.from(compiled).toString("base64")
 );
 
-test("post sends selected photos in the edited order and keeps the caption until a suggestion is accepted", async () => {
+test("a shared post sends reordered photos and keeps the caption until a suggestion is accepted", async () => {
   const builder = moduleUrl(
     await readFile(new URL("../src/training-post.ts", import.meta.url), "utf8"),
   );
@@ -89,7 +89,7 @@ test("post sends selected photos in the edited order and keeps the caption until
   globalThis.fetch = async (url, options) => {
     if (url.endsWith("/memories")) {
       return Response.json({
-        photos: ["a", "b", "c"].map((id) => ({
+        photos: (url.includes("/training-1/") ? ["a", "b"] : ["c"]).map((id) => ({
           id,
           image_url: `/photo/${id}`,
           thumbnail_url: `/thumbnail/${id}`,
@@ -119,18 +119,23 @@ test("post sends selected photos in the edited order and keeps the caption until
     await React.act(async () =>
       root.render(
         React.createElement(TrainingPost, {
-          training: {
+          trainings: [{
             id: "training-1",
             local_date: "2026-11-06",
             environment: "outdoor",
             attempts: [],
-          },
+          }, {
+            id: "training-2",
+            local_date: "2026-11-07",
+            environment: "indoor",
+            attempts: [],
+          }],
           demo: false,
           csrf: "csrf",
         }),
       ),
     );
-    await click("Создать пост");
+    await click("Создать пост в социальных сетях");
     await React.act(async () => {
       for (const photo of document.querySelectorAll('input[type="checkbox"]'))
         photo.click();
@@ -139,14 +144,16 @@ test("post sends selected photos in the edited order and keeps the caption until
     await click("Передвинуть фото 2 выше");
     await click("Убрать фото 3 из поста");
     const originalCaption = document.querySelector("textarea").value;
+    assert.match(originalCaption, /Тренировки · 2/);
     await click("Предложить текст с AI");
-    assert.deepEqual(calls[0].body.photo_ids, ["c", "a"]);
+    assert.deepEqual(calls[0].body, { additional_training_ids: ["training-2"] });
     assert.equal(document.querySelector("textarea").value, originalCaption);
     await click("Использовать этот текст");
     await click("Отправить в Telegram");
     assert.deepEqual(calls[1].body, {
       text: "Вариант AI",
       photo_ids: ["c", "a"],
+      additional_training_ids: ["training-2"],
     });
     assert.match(document.body.textContent, /Пост отправлен в Telegram/);
   } finally {

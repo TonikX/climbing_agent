@@ -1,6 +1,6 @@
 import type { Training } from "./api";
 
-export function buildTrainingPost(training: Training): string {
+export function buildTrainingPost(training: Training, compact = false): string {
   const date = new Intl.DateTimeFormat("ru", {
     day: "numeric",
     month: "long",
@@ -47,7 +47,7 @@ export function buildTrainingPost(training: Training): string {
         .filter(Boolean),
     ),
   ].slice(0, 3);
-  const comment = training.notes?.trim();
+  const comment = compact ? undefined : training.notes?.trim();
   return [
     `🧗 Тренировка${venue} · ${date}`,
     (place || sectors) && `📍 ${[place, sectors].filter(Boolean).join(" · ")}`,

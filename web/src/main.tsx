@@ -109,14 +109,11 @@ function App() {
       ? params.get("page")
       : "overview") as Page,
   );
-  const today = new Date();
   const iso = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const [filters, setFilters] = useState<Filters>({
-    from: params.has("from")
-      ? params.get("from")!
-      : iso(new Date(today.getFullYear(), today.getMonth(), 1)),
-    to: params.has("to") ? params.get("to")! : iso(today),
+    from: params.get("from") ?? "",
+    to: params.get("to") ?? "",
     grade: params.get("grade") || "",
     region: params.get("region") || "",
     areaId: params.get("area_id") || "",
@@ -124,17 +121,12 @@ function App() {
     discipline: params.get("discipline") || "",
   });
   const [preset, setPreset] = useState(
-    params.has("from") &&
-      params.get("from") === "" &&
-      params.has("to") &&
-      params.get("to") === ""
-      ? "all"
-      : params.has("from") || params.has("to")
-        ? "custom"
-        : "month",
+    params.get("from") || params.get("to") ? "custom" : "all",
   );
   const [mobile, setMobile] = useState(false);
   const [selected, setSelected] = useState<Training | null>(null);
+  const [postTrainings, setPostTrainings] = useState<Training[]>([]);
+  useEffect(() => setPostTrainings([]), [isDemo]);
   const [editing, setEditing] = useState(false);
   const [editingAttempt, setEditingAttempt] = useState<Attempt | null>(null);
   const reopenTraining = useRef<Training | null>(null);
@@ -810,7 +802,7 @@ function App() {
                         </div>
                         <div className="training-buttons">
                           {selected.status === "completed" && (
-                            <TrainingPost key={selected.id} training={selected} demo={isDemo} csrf={csrf} />
+                            <TrainingPost key={selected.id} trainings={[selected]} demo={isDemo} csrf={csrf} />
                           )}
                           <button
                             className="btn btn-outline-secondary"
@@ -1145,6 +1137,21 @@ function App() {
                               </button>
                             )}
                           </div>
+                          {page === "trainings" && (
+                            <div className="social-post-actions">
+                              <TrainingPost trainings={postTrainings} demo={isDemo} csrf={csrf} />
+                              <span>
+                                {postTrainings.length
+                                  ? `Выбрано тренировок: ${postTrainings.length} из 10`
+                                  : "Отметьте до 10 завершённых тренировок для поста."}
+                              </span>
+                              {postTrainings.length > 0 && (
+                                <button type="button" className="btn btn-link" onClick={() => setPostTrainings([])}>
+                                  Сбросить выбор
+                                </button>
+                              )}
+                            </div>
+                          )}
                           {trainings.length === 0 ? (
                             <p className="empty">
                               По выбранным фильтрам тренировок нет.
@@ -1153,51 +1160,70 @@ function App() {
                             (page === "overview"
                               ? trainings.slice(0, 3)
                               : trainings
-                            ).map((t) => (
-                              <button
-                                className="training-row"
-                                key={t.id}
-                                onClick={() => {
-                                  setSelected(t);
-                                  setPage("trainings");
-                                }}
-                              >
-                                <span className="date-tile">
-                                  <strong>
-                                    {Number(t.local_date.slice(-2))}
-                                  </strong>
-                                  <small>
-                                    {month(t.local_date.slice(0, 7))}
-                                  </small>
-                                </span>
-                                <div className="training-name">
-                                  <strong>{trainingPlace(t)}</strong>
-                                  <span>{trainingContext(t)}</span>
-                                  <span className="training-grades">
-                                    Категории:{" "}
-                                    {t.grades?.length
-                                      ? t.grades.join(" · ")
-                                      : "не указаны"}
-                                  </span>
+                            ).map((t) => {
+                              const checked = postTrainings.some(({ id }) => id === t.id);
+                              return (
+                                <div className="training-list-row" key={t.id}>
+                                  {page === "trainings" && t.status === "completed" && (
+                                    <input
+                                      type="checkbox"
+                                      className="form-check-input"
+                                      aria-label={`Выбрать тренировку ${trainingPlace(t)} · ${date(t.local_date)} для поста`}
+                                      checked={checked}
+                                      disabled={!checked && postTrainings.length >= 10}
+                                      onChange={(event) => {
+                                        const include = event.target.checked;
+                                        setPostTrainings((items) => include
+                                          ? [...items, t]
+                                          : items.filter(({ id }) => id !== t.id));
+                                      }}
+                                    />
+                                  )}
+                                  <button
+                                    className="training-row"
+                                    onClick={() => {
+                                      setSelected(t);
+                                      setPage("trainings");
+                                    }}
+                                  >
+                                    <span className="date-tile">
+                                      <strong>
+                                        {Number(t.local_date.slice(-2))}
+                                      </strong>
+                                      <small>
+                                        {month(t.local_date.slice(0, 7))}
+                                      </small>
+                                    </span>
+                                    <div className="training-name">
+                                      <strong>{trainingPlace(t)}</strong>
+                                      <span>{trainingContext(t)}</span>
+                                      <span className="training-grades">
+                                        Категории:{" "}
+                                        {t.grades?.length
+                                          ? t.grades.join(" · ")
+                                          : "не указаны"}
+                                      </span>
+                                    </div>
+                                    {t.duration_minutes != null && (
+                                      <span className="training-duration">
+                                        {t.duration_minutes} мин
+                                      </span>
+                                    )}
+                                    <span
+                                      className={
+                                        "badge " +
+                                        (t.status === "active" ? "clean" : "")
+                                      }
+                                    >
+                                      {t.status === "active"
+                                        ? "Идёт сейчас"
+                                        : "Завершена"}
+                                    </span>
+                                    <ChevronRight size={18} />
+                                  </button>
                                 </div>
-                                {t.duration_minutes != null && (
-                                  <span className="training-duration">
-                                    {t.duration_minutes} мин
-                                  </span>
-                                )}
-                                <span
-                                  className={
-                                    "badge " +
-                                    (t.status === "active" ? "clean" : "")
-                                  }
-                                >
-                                  {t.status === "active"
-                                    ? "Идёт сейчас"
-                                    : "Завершена"}
-                                </span>
-                                <ChevronRight size={18} />
-                              </button>
-                            ))
+                              );
+                            })
                           )}
                           {page === "trainings" && cursor && (
                             <button

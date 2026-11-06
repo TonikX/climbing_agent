@@ -9,30 +9,31 @@ type DeliveryStatus = {
 };
 
 export function TrainingPost({
-  training,
+  trainings,
   demo,
   csrf,
 }: {
-  training: Training;
+  trainings: Training[];
   demo: boolean;
   csrf: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const [draftTrainings, setDraftTrainings] = useState<Training[] | null>(null);
   return (
     <>
       <button
         type="button"
-        className="btn btn-outline-secondary"
-        onClick={() => setOpen(true)}
+        className="btn btn-primary btn-lg social-post-button"
+        disabled={!trainings.length}
+        onClick={() => setDraftTrainings(trainings)}
       >
-        Создать пост
+        Создать пост в социальных сетях
       </button>
-      {open && (
+      {draftTrainings && (
         <PostDialog
-          training={training}
+          trainings={draftTrainings}
           demo={demo}
           csrf={csrf}
-          onClose={() => setOpen(false)}
+          onClose={() => setDraftTrainings(null)}
         />
       )}
     </>
@@ -40,19 +41,24 @@ export function TrainingPost({
 }
 
 function PostDialog({
-  training,
+  trainings,
   demo,
   csrf,
   onClose,
 }: {
-  training: Training;
+  trainings: Training[];
   demo: boolean;
   csrf: string;
   onClose: () => void;
 }) {
   const modal = useRef<HTMLDialogElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
-  const [caption, setCaption] = useState(() => buildTrainingPost(training));
+  const [caption, setCaption] = useState(() => {
+    if (trainings.length === 1) return buildTrainingPost(trainings[0]);
+    const ordered = [...trainings].sort((a, b) => a.local_date.localeCompare(b.local_date));
+    const text = [`🧗 Тренировки · ${ordered.length}`, ...ordered.map((training) => buildTrainingPost(training, true))].join("\n\n");
+    return text.length > 2000 ? text.slice(0, 1999).trimEnd() + "…" : text;
+  });
   const [photos, setPhotos] = useState<PostPhoto[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [loading, setLoading] = useState(!demo);
@@ -69,7 +75,10 @@ function PostDialog({
   const [deliveryError, setDeliveryError] = useState("");
   const sendKey = useRef<{ draft: string; key: string } | null>(null);
   const sendingRef = useRef(false);
-  const trainingPath = `/trainings/${encodeURIComponent(training.id)}`;
+  const trainingPath = `/trainings/${encodeURIComponent(trainings[0].id)}`;
+  const scope = trainings.length > 1
+    ? { additional_training_ids: trainings.slice(1).map(({ id }) => id) }
+    : undefined;
 
   useEffect(() => {
     modal.current?.showModal();
@@ -81,12 +90,11 @@ function PostDialog({
     const abort = new AbortController();
     setLoading(true);
     setPhotoError("");
-    request<{ photos: PostPhoto[] }>(
-      `/trainings/${encodeURIComponent(training.id)}/memories`,
-      abort.signal,
-    )
-      .then(({ photos }) => {
-        if (!abort.signal.aborted) setPhotos(photos);
+    Promise.all(trainings.map(({ id }) => request<{ photos: PostPhoto[] }>(
+      `/trainings/${encodeURIComponent(id)}/memories`, abort.signal,
+    )))
+      .then((results) => {
+        if (!abort.signal.aborted) setPhotos(results.flatMap(({ photos }) => photos));
       })
       .catch(() => {
         if (!abort.signal.aborted)
@@ -96,7 +104,7 @@ function PostDialog({
         if (!abort.signal.aborted) setLoading(false);
       });
     return () => abort.abort();
-  }, [training.id, demo, retry]);
+  }, [trainings, demo, retry]);
 
   useEffect(() => {
     if (!deliveryId) return;
@@ -149,7 +157,7 @@ function PostDialog({
     sendingRef.current = true;
     setSending(true);
     setDeliveryError("");
-    const body = { text: caption.trim(), photo_ids: selected };
+    const body = { text: caption.trim(), photo_ids: selected, ...scope };
     const draft = JSON.stringify(body);
     if (sendKey.current?.draft !== draft)
       sendKey.current = { draft, key: crypto.randomUUID() };
@@ -193,9 +201,9 @@ function PostDialog({
     setGenerationError("");
     try {
       const result = await request<{ caption: string }>(
-        `/trainings/${encodeURIComponent(training.id)}/post-suggestion`,
+        trainingPath + "/post-suggestion",
         abort.signal,
-        { method: "POST", csrf },
+        { method: "POST", csrf, body: scope },
       );
       if (!abort.signal.aborted) setSuggestion(result.caption);
     } catch (error) {
@@ -226,7 +234,7 @@ function PostDialog({
         onClose();
       }}
     >
-      <h2 id="training-post-title">Черновик поста</h2>
+      <h2 id="training-post-title">{trainings.length > 1 ? "Черновик общего поста" : "Черновик поста"}</h2>
       <p>Отредактируйте текст и выберите фото для публикации.</p>
       <label>
         Текст поста
@@ -284,6 +292,7 @@ function PostDialog({
                     type="checkbox"
                     className="form-check-input me-2"
                     checked={position > 0}
+                    disabled={!position && selected.length >= 20}
                     onChange={(event) => {
                       const checked = event.target.checked;
                       setSelected((ids) =>

@@ -37,6 +37,8 @@ class TrainingMemoriesTest(unittest.IsolatedAsyncioTestCase):
 
         owner, other = await self.login("7301"), await self.login("7302")
         tid = await self.make_training(owner)
+        second_tid = await self.make_training(owner)
+        foreign_tid = await self.make_training(other)
         await self.conn.execute(Location.__table__.insert(), {
             "id": "post-area", "type": "outdoor", "visibility": "public",
             "name": "Гейкбаири", "region": "Анталья",
@@ -87,8 +89,11 @@ class TrainingMemoriesTest(unittest.IsolatedAsyncioTestCase):
         ):
             denied = await self.client.post(endpoint, headers=other)
             self.assertEqual(denied.status_code, 404)
+            denied = await self.client.post(endpoint, headers=owner, json={"additional_training_ids": [foreign_tid]})
+            self.assertEqual(denied.status_code, 404)
             self.assertFalse(calls)
-            result = await self.client.post(endpoint, headers=owner, json={"photo_ids": ["legacy-photo-id"]})
+            result = await self.client.post(endpoint, headers=owner,
+                json={"additional_training_ids": [second_tid, tid], "photo_ids": ["legacy-photo-id"]})
             self.assertEqual(result.status_code, 200, result.text)
             self.assertEqual(result.json()["caption"], "Мой день на скалах.")
             over_budget = await self.client.post(endpoint, headers=owner)
@@ -98,7 +103,10 @@ class TrainingMemoriesTest(unittest.IsolatedAsyncioTestCase):
         content = calls[0]["messages"][1]["content"]
         self.assertIsInstance(content, str)
         self.assertNotIn("legacy-photo-id", content)
-        facts = json.loads(content)
+        summaries = json.loads(content)["trainings"]
+        self.assertEqual(len(summaries), 2)
+        facts, empty = sorted(summaries, key=lambda summary: -summary["attempts"])
+        self.assertEqual(empty["routes_tried"], 0)
         self.assertEqual((facts["attempts"], facts["routes_tried"], facts["routes_reached_top"],
                           facts["routes_clean"]), (6, 2, 2, 1))
         self.assertEqual(facts["comment"], "Хороший день на скалах")
@@ -122,20 +130,26 @@ class TrainingMemoriesTest(unittest.IsolatedAsyncioTestCase):
 
         owner, other = await self.login("7301"), await self.login("7302")
         tid = await self.make_training(owner)
+        second_tid = await self.make_training(owner)
         store = MemoryStore()
         ids = []
         with patch("app.training_memories.get_store", return_value=store):
             for number in range(3):
-                response = await self.client.post(f"/api/v1/trainings/{tid}/photos",
+                photo_tid = second_tid if number == 2 else tid
+                response = await self.client.post(f"/api/v1/trainings/{photo_tid}/photos",
                     headers={**owner, "Idempotency-Key": f"telegram-photo-{number}"},
                     content=image_bytes(size=(80 + number, 60)))
                 self.assertEqual(response.status_code, 201, response.text)
                 ids.append(response.json()["id"])
 
         path = f"/api/v1/trainings/{tid}/telegram-posts"
-        command = {"text": "Пост после тренировки", "photo_ids": [ids[2], ids[0]]}
+        command = {"text": "Общий пост", "photo_ids": [ids[2], ids[0]],
+                   "additional_training_ids": [second_tid]}
         headers = {**owner, "Idempotency-Key": "share-post"}
         rejected = await self.client.post(path, headers={**other, "Idempotency-Key": "foreign"}, json=command)
+        self.assertEqual(rejected.status_code, 404)
+        rejected = await self.client.post(path, headers={**owner, "Idempotency-Key": "outside-scope"},
+                                          json={"text": command["text"], "photo_ids": command["photo_ids"]})
         self.assertEqual(rejected.status_code, 404)
         result = await self.client.post(path, headers=headers, json=command)
         self.assertEqual(result.status_code, 202, result.text)

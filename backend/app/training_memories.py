@@ -52,12 +52,12 @@ class CommentPatch(BaseModel):
     comment: str = Field(max_length=10000)
 
 
-async def selected_photos(session, uid, tid, photo_ids):
+async def selected_photos(session, uid, training_ids, photo_ids):
     ids = list(dict.fromkeys(photo_ids))
     if not ids:
         return []
     photos = (await session.scalars(select(TrainingPhoto).where(
-        TrainingPhoto.user_id == uid, TrainingPhoto.training_id == tid, TrainingPhoto.id.in_(ids),
+        TrainingPhoto.user_id == uid, TrainingPhoto.training_id.in_(training_ids), TrainingPhoto.id.in_(ids),
     ))).all()
     by_id = {photo.id: photo for photo in photos}
     if len(by_id) != len(ids):
@@ -65,16 +65,33 @@ async def selected_photos(session, uid, tid, photo_ids):
     return [by_id[photo_id] for photo_id in ids]
 
 
-@router.post("/{tid}/post-suggestion")
-async def suggest_post(tid: str, session: Session, uid: Uid):
-    training = await owned(session, uid, tid)
-    if training.status != "completed":
+class PostTrainings(BaseModel):
+    additional_training_ids: list[Annotated[str, StringConstraints(min_length=1, max_length=100)]] = Field(
+        default_factory=list, max_length=9,
+    )
+
+
+async def completed_trainings(session, uid, training_ids):
+    rows = (await session.scalars(select(TrainingSession).where(
+        TrainingSession.user_id == uid, TrainingSession.id.in_(training_ids),
+    ))).all()
+    if len(rows) != len(training_ids):
+        raise HTTPException(404, "Тренировка не найдена")
+    if any(training.status != "completed" for training in rows):
         raise HTTPException(409, "Сначала завершите тренировку")
-    facts = await post_facts(session, training)
+    return sorted(rows, key=lambda training: (training.local_date, training.id))
+
+
+@router.post("/{tid}/post-suggestion")
+async def suggest_post(tid: str, session: Session, uid: Uid, command: PostTrainings | None = None):
+    training_ids = list(dict.fromkeys([tid, *(command.additional_training_ids if command else [])]))
+    trainings = await completed_trainings(session, uid, training_ids)
+    summaries = [await post_facts(session, training) for training in trainings]
+    facts = summaries[0] if len(summaries) == 1 else {"trainings": summaries}
     return {"caption": await generate_caption(uid, facts)}
 
 
-class TelegramPostRequest(BaseModel):
+class TelegramPostRequest(PostTrainings):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
     photo_ids: list[Annotated[str, StringConstraints(min_length=1, max_length=100)]] = Field(
         default_factory=list, max_length=MAX_PHOTOS,
@@ -87,12 +104,11 @@ async def enqueue_telegram_post(tid: str, command: TelegramPostRequest, session:
     from app.public_api import own_telegram_id
 
     await set_user_context(session, uid)
+    training_ids = list(dict.fromkeys([tid, *command.additional_training_ids]))
 
     async def enqueue():
-        training = await owned(session, uid, tid)
-        if training.status != "completed":
-            raise HTTPException(409, "Сначала завершите тренировку")
-        photos = await selected_photos(session, uid, tid, command.photo_ids)
+        await completed_trainings(session, uid, training_ids)
+        photos = await selected_photos(session, uid, training_ids, command.photo_ids)
         chat_id = await own_telegram_id(session, uid)
         delivery_id = new_id("post")
         ids = [photo.id for photo in photos]
@@ -103,12 +119,15 @@ async def enqueue_telegram_post(tid: str, command: TelegramPostRequest, session:
         for offset in range(0, len(ids), 10):
             parts.append({"text": command.text if offset == 0 and caption_fits else "",
                           "photo_ids": ids[offset:offset + 10]})
+        scope = {"training_ids": training_ids} if len(training_ids) > 1 else {}
         for index, part in enumerate(parts):
             session.add(Outbox(user_id=uid, chat_id=chat_id, dedupe_key=f"{delivery_id}:{index}",
-                               payload={**part, "post_delivery_id": delivery_id, "training_id": tid}))
+                               payload={**part, **scope, "post_delivery_id": delivery_id, "training_id": tid}))
         return {"delivery_id": delivery_id}
 
-    return await run_mutation(session, uid, f"telegram-post:{tid}", key, command.model_dump(), enqueue, status=202)
+    return await run_mutation(session, uid, f"telegram-post:{tid}", key,
+                              command.model_dump(exclude_unset=True) | {"photo_ids": command.photo_ids},
+                              enqueue, status=202)
 
 
 @router.get("/{tid}/telegram-posts/{delivery_id}")

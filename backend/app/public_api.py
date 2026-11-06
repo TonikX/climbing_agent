@@ -318,7 +318,8 @@ async def delivery_post_photo(item_id: str, photo_id: str, command: Completion, 
     if await session.scalar(select(User.status).where(User.id == item.user_id)) != "active":
         raise HTTPException(403, "Delivery access revoked")
     await set_user_context(session, item.user_id)
-    photo, = await selected_photos(session, item.user_id, item.payload["training_id"], [photo_id])
+    training_ids = item.payload.get("training_ids") or [item.payload["training_id"]]
+    photo, = await selected_photos(session, item.user_id, training_ids, [photo_id])
     try:
         image = await asyncio.to_thread(lambda: telegram_photo(get_store().get(photo.object_key)))
     except Exception:
