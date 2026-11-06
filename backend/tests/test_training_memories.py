@@ -42,6 +42,8 @@ class TrainingMemoriesTest(unittest.IsolatedAsyncioTestCase):
              "clean_ascent": True, "is_test": False, "route_snapshot": {"name": "Engesh", "grade": "6A"}},
             {"training_id": tid, "sequence": 2, "attempts": 99, "belay": "lead", "reached_top": True,
              "clean_ascent": True, "is_test": True, "route_snapshot": {"name": "Тестовая трасса"}},
+            {"training_id": tid, "sequence": 3, "attempts": 2, "belay": "top_rope", "reached_top": True,
+             "clean_ascent": False, "is_test": False, "route_snapshot": {"name": "Другая трасса", "grade": "6B"}},
         ])
         await self.conn.execute(TrainingSession.__table__.update().where(TrainingSession.id == tid)
                                 .values(notes="Хороший день на скалах"))
@@ -82,9 +84,15 @@ class TrainingMemoriesTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(calls), 1)
         content = calls[0]["messages"][1]["content"]
         facts = json.loads(content[0]["text"])
-        self.assertEqual((facts["attempts"], facts["reached_top"], facts["clean_ascents"]), (3, 1, 1))
+        self.assertEqual((facts["attempts"], facts["reached_top"], facts["clean_ascents"]), (5, 2, 1))
         self.assertEqual(facts["comment"], "Хороший день на скалах")
-        self.assertEqual(facts["clean_routes"], [{"name": "Engesh", "grade": "6A"}])
+        self.assertEqual([(row["name"], row["belay"], row["clean_ascent"], row["style"])
+                          for row in facts["ascents"]],
+                         [("Engesh", "lead", True, None), ("Другая трасса", "top_rope", False, None)])
+        self.assertEqual(facts["by_belay"], [
+            {"belay": "lead", "attempts": 3, "reached_top": 1, "clean_ascents": 1},
+            {"belay": "top_rope", "attempts": 2, "reached_top": 1, "clean_ascents": 0},
+        ])
         self.assertTrue(content[1]["image_url"]["url"].startswith("data:image/jpeg;base64,"))
         self.assertEqual(await self.conn.scalar(select(Usage.budget_units).where(Usage.scope == "global")), 1000)
     async def make_training(self, h, *, finish=True):
