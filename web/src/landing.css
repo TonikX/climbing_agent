@@ -95,7 +95,7 @@
   color: var(--landing-accent);
   font-weight: 700;
 }
-.landing-bubble, .landing-saved, .landing-metrics > div {
+.landing-bubble, .landing-saved, .landing-training-summary {
   background: var(--journal-surface);
   border-radius: 12px;
   padding: 12px 16px;
@@ -105,12 +105,11 @@
 .landing-saved p { margin-bottom: 6px; font-size: .85rem; }
 .landing-saved strong span { color: var(--landing-accent); margin-left: 6px; }
 .landing-saved small { display: block; }
-.landing-metrics, .landing-example-grid {
+.landing-example-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
-.landing-metrics { margin: 12px 0 0; }
 .landing .landing-preview h2 { font-size: 1.22rem; margin-bottom: 16px; }
 .landing-preview-stage {
   border-block: 1px solid var(--bs-border-color);
@@ -118,9 +117,17 @@
   margin-block: 14px;
 }
 .landing-preview-stage small { display: block; color: var(--bs-secondary-color); }
-.landing-preview .landing-metrics { margin-bottom: 8px; }
-.landing-metrics dt { font-weight: 500; font-size: .85rem; }
-.landing-metrics dd { font-size: 1.55rem; font-weight: 800; margin: 0; }
+.landing-preview-repeat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  color: var(--bs-secondary-color);
+  font-size: .86rem;
+}
+.landing-preview-repeat span { color: var(--landing-accent); font-size: 1.6rem; line-height: 1; }
+.landing-training-summary h3 { font-size: 1rem; margin: 0; }
+.landing-training-summary p { margin: 6px 0 0; }
 .landing-examples { padding-bottom: 36px; }
 .landing h2 { font-size: clamp(1.6rem, 3.4vw, 2.6rem); font-weight: 800; margin-bottom: 22px; }
 .landing h3 { font-size: 1.22rem; font-weight: 750; margin-block: 12px; }

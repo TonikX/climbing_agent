@@ -51,8 +51,8 @@ export function LandingPage({
           <section className="landing-preview" aria-labelledby="landing-preview-title">
             <h2 id="landing-preview-title">Тренировка от старта до итогов</h2>
             <div className="landing-preview-stage">
-              <strong>17:20 · Начать тренировку</strong>
-              <small>На скалах · Тырныауз, сектор Ренессанс</small>
+              <strong>Начать тренировку</strong>
+              <small>Выбери, где лазишь — на скалах или на скалодроме.</small>
             </div>
             <div className="landing-preview-label"><Send size={16} aria-hidden="true" /> Записать пролаз</div>
             <p className="landing-bubble">Тырныауз, сектор Ренессанс. «Ангельская пыль» 6А, флэш с нижней.</p>
@@ -62,17 +62,19 @@ export function LandingPage({
               <strong>Ангельская пыль <span>6А</span></strong>
               <small>Флэш · Нижняя страховка</small>
             </div>
+            <p className="landing-preview-repeat">
+              <span aria-hidden="true">⋯</span> Запиши столько пролазов, сколько нужно
+            </p>
             <div className="landing-preview-stage">
-              <strong>18:55 · Завершить тренировку</strong>
-              <small>Статистика последней тренировки · 1 ч 35 мин</small>
+              <strong>Завершить тренировку</strong>
+              <small>Открой «Статистика» → «Последняя тренировка».</small>
             </div>
-            <dl className="landing-metrics">
-              <div><dt>Трассы</dt><dd>4</dd></div>
-              <div><dt>Попытки</dt><dd>7</dd></div>
-              <div><dt>Долез до конца</dt><dd>3</dd></div>
-              <div><dt>Пролез чисто</dt><dd>2</dd></div>
-            </dl>
-            <span className="landing-caption">Пример сводки одной тренировки</span>
+            <div className="landing-training-summary">
+              <h3>Последняя тренировка</h3>
+              <p className="landing-caption">Тырныауз · сектор Ренессанс · 1 ч 35 мин</p>
+              <p><strong>4 трассы · 7 попыток</strong></p>
+              <p>3 трассы до конца, из них 2 чисто (флэш и редпоинт).</p>
+            </div>
           </section>
         </section>
 
