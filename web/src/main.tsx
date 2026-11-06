@@ -23,6 +23,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import {
+  ApiError,
   dashboard,
   request,
   trainingPage,
@@ -52,6 +53,7 @@ import "./bootstrap-theme.css";
 import { ThemeToggle } from "./ThemeToggle";
 import "./themes.css";
 import "./concept-design.css";
+import { LandingPage } from "./LandingPage";
 type Page = "overview" | "trainings" | "profile";
 const navigation = [
   { id: "overview", label: "Обзор", icon: LayoutDashboard },
@@ -190,8 +192,6 @@ function App() {
     setEditingAttempt(null);
     setData(null);
     setTrainings([]);
-    setUser(null);
-    setCsrf("");
     if (isDemo) {
       setUser({
         name: "Александр",
@@ -210,21 +210,28 @@ function App() {
     }
     request<BrowserSession>("/auth/session", ac.signal)
       .then(async (auth) => {
+        if (ac.signal.aborted) return;
+        setUser(auth.user);
+        setCsrf(auth.csrfToken);
         const [d, t, options] = await Promise.all([
           dashboard(filters, ac.signal),
           trainingPage(filters, null, ac.signal),
           request<PlaceFilters>("/training-filters", ac.signal),
         ]);
         if (ac.signal.aborted) return;
-        setUser(auth.user);
-        setCsrf(auth.csrfToken);
         setData(d);
         setTrainings(t.items);
         setCursor(t.next_cursor);
         setPlaces(options);
       })
       .catch((e) => {
-        if (e.name !== "AbortError") setError(e);
+        if (ac.signal.aborted) return;
+        if (e instanceof ApiError && e.status === 401) {
+          setUser(null);
+          setCsrf("");
+          setPostTrainings([]);
+        }
+        setError(e);
       })
       .finally(() => {
         if (!ac.signal.aborted) setBusy(false);
@@ -242,6 +249,7 @@ function App() {
       setUser(null);
       setData(null);
       setTrainings([]);
+      setPostTrainings([]);
       setCsrf("");
       setRetry((v) => v + 1);
     } catch (e) {
@@ -254,6 +262,11 @@ function App() {
     setPage(p);
     setSelected(null);
     setMobile(false);
+  }
+  function exitDemo() {
+    setBusy(true);
+    setUser(null);
+    setDemo(false);
   }
   function onTrainingSaved(updated: Training) {
     setEditing(false);
@@ -305,7 +318,17 @@ function App() {
     }
   }
   const s = data?.summary;
-  const authenticated = !!user;
+  if (!isDemo && !user) {
+    if (busy) return <div role="status" className="loading">Открываем Climbing Journal…</div>;
+    const failed = error && !(error instanceof ApiError && error.status === 401);
+    return (
+      <LandingPage
+        loginEnabled={loginEnabled}
+        notice={(authError && authMessages[authError]) || (failed ? "Не удалось подключиться к журналу." : undefined)}
+        onRetry={failed ? () => setRetry((v) => v + 1) : undefined}
+      />
+    );
+  }
   const counts = [
     ["Тренировки", s?.trainingsCount, NotebookTabs],
     ["Пролазы", s?.ascentsCount, Mountain],
@@ -485,58 +508,13 @@ function App() {
               </span>
               <button
                 className="btn btn-outline-secondary"
-                onClick={() => setDemo(false)}
+                onClick={exitDemo}
               >
                 Перейти к своим данным <ArrowUpRight size={14} />
               </button>
             </div>
           )}
-          {!busy && error && !authenticated ? (
-            <section className="login-card card">
-              <span className="large-icon">
-                <Mountain size={40} />
-              </span>
-              <div className="eyebrow">CLIMBING JOURNAL</div>
-              <h2>Твой журнал. Твой прогресс.</h2>
-              <p>
-                {authError && authMessages[authError]
-                  ? authMessages[authError]
-                  : error.message}
-              </p>
-              <p className="muted">
-                {loginEnabled
-                  ? "Войдите через Telegram. Откроется тот же личный журнал, что и в боте. Доступ требует подтверждения владельцем."
-                  : "Веб-вход временно недоступен. Тренировки и статистика доступны в боте."}
-              </p>
-              {loginEnabled && (
-                <a
-                  className="primary-button btn btn-primary"
-                  href="/api/v1/auth/telegram/start"
-                >
-                  Войти через Telegram <ArrowUpRight size={17} />
-                </a>
-              )}
-              <a
-                className="primary-button btn btn-primary"
-                href="https://t.me/anton_climbing_bot"
-              >
-                Открыть Telegram <ArrowUpRight size={17} />
-              </a>
-              <button
-                className="secondary-button btn btn-outline-secondary"
-                onClick={() => setDemo(true)}
-              >
-                Посмотреть демонстрацию
-              </button>
-              <button
-                className="text-button btn btn-link"
-                onClick={() => setRetry((v) => v + 1)}
-              >
-                Повторить подключение
-              </button>
-            </section>
-          ) : (
-            <>
+          <>
               {page !== "profile" && !selected && (
                 <div className="filterbar">
                   <div className="segments btn-group" aria-label="Период">
@@ -1269,7 +1247,7 @@ function App() {
                           {isDemo && (
                             <button
                               className="secondary-button btn btn-outline-secondary"
-                              onClick={() => setDemo(false)}
+                              onClick={exitDemo}
                             >
                               Выйти из демонстрации
                             </button>
@@ -1298,8 +1276,7 @@ function App() {
                   )}
                 </>
               )}
-            </>
-          )}
+          </>
           {editing && selected && (
             <TrainingEdit
               key={selected.id}

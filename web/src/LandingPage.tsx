@@ -1,0 +1,95 @@
+import { ArrowDown, ArrowUpRight, Check, Image, Mountain, Send } from "lucide-react";
+import { ThemeToggle } from "./ThemeToggle";
+import "./landing.css";
+
+const botUrl = "https://t.me/anton_climbing_bot";
+
+export function LandingPage({
+  loginEnabled,
+  notice,
+  onRetry,
+}: {
+  loginEnabled: boolean;
+  notice?: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <div className="landing">
+      <header className="landing-header landing-wrap">
+        <a className="landing-brand" href="/" aria-label="Climbing Journal, главная">
+          <Mountain size={24} aria-hidden="true" /> Climbing Journal
+        </a>
+        <div className="landing-actions">
+          <ThemeToggle />
+          {loginEnabled && <a href="/api/v1/auth/telegram/start">Войти</a>}
+        </div>
+      </header>
+      <main className="landing-wrap">
+        {notice && (
+          <div className="landing-notice" role="status">
+            <span>{notice}</span>
+            {onRetry && <button type="button" className="btn btn-link" onClick={onRetry}>Повторить</button>}
+          </div>
+        )}
+        <section className="landing-hero">
+          <div>
+            <p className="landing-kicker">Личный журнал скалолаза</p>
+            <h1>Запоминай пролазы. Следи за прогрессом.</h1>
+            <p className="landing-lead">
+              Запиши пролаз голосом или текстом в Telegram. Трассы, попытки,
+              стиль и страховка останутся в личном журнале, чтобы ты мог
+              сравнивать тренировки на скалах и в зале.
+            </p>
+            <div className="landing-actions">
+              <a className="landing-cta" href={botUrl}>
+                Запросить доступ в Telegram <ArrowUpRight size={17} aria-hidden="true" />
+              </a>
+              <a className="landing-demo" href="/?demo=1">Посмотреть демо</a>
+            </div>
+            <p className="landing-caption">Доступ подтверждается вручную. Демо открывается без входа.</p>
+          </div>
+          <div className="landing-preview" aria-label="Пример записи пролаза и статистики">
+            <div className="landing-preview-label"><Send size={16} aria-hidden="true" /> Сообщение в Telegram</div>
+            <p className="landing-bubble">Тырныауз, сектор Ренессанс. «Ангельская пыль» 6А, флэш с нижней.</p>
+            <ArrowDown className="landing-flow-arrow" size={20} aria-hidden="true" />
+            <div className="landing-saved">
+              <p><Check size={17} aria-hidden="true" /> Пролаз сохранён</p>
+              <strong>Ангельская пыль <span>6А</span></strong>
+              <small>Флэш · Нижняя страховка</small>
+            </div>
+            <dl className="landing-metrics">
+              <div><dt>Тренировки</dt><dd>8</dd></div>
+              <div><dt>Пролазы</dt><dd>24</dd></div>
+            </dl>
+            <span className="landing-caption">Пример личного обзора</span>
+          </div>
+        </section>
+
+        <section className="landing-examples" aria-labelledby="landing-examples-heading">
+          <div>
+            <p className="landing-kicker">После тренировки</p>
+            <h2 id="landing-examples-heading">От трассы в зале до целого выезда</h2>
+          </div>
+          <div className="landing-example-grid">
+            <article>
+              <Mountain size={24} aria-hidden="true" />
+              <h3>Даже если у трассы нет названия</h3>
+              <p>На скалодроме можно записать боулдер по цвету и категории и сохранить число попыток.</p>
+              <p className="landing-example-note">«Синяя 6B, боулдеринг, три попытки»</p>
+            </article>
+            <article>
+              <Image size={24} aria-hidden="true" />
+              <h3>Один пост за весь выезд</h3>
+              <p>Выбери несколько тренировок, собери фотографии и отредактируй общий черновик. Готовый пост можно отправить себе в Telegram.</p>
+              <p className="landing-example-note">«Три дня в Тырныаузе. Начал с флэша на 6А, а к концу выезда вернулся к своему проекту».</p>
+            </article>
+          </div>
+        </section>
+      </main>
+      <footer className="landing-wrap landing-footer">
+        <span>Climbing Journal</span>
+        <a href="/?demo=1">Открыть демо <ArrowUpRight size={15} aria-hidden="true" /></a>
+      </footer>
+    </div>
+  );
+}
