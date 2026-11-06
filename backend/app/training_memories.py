@@ -64,9 +64,9 @@ async def update_memories(tid: str, command: CommentPatch, session: Session, uid
     return await memories(session, training)
 
 
-async def add_photo(session, uid, tid, raw, key):
+async def add_photo(session, uid, tid, raw, key, *, allow_active=False):
     training = await owned(session, uid, tid, True)
-    if training.status != "completed":
+    if training.status != "completed" and not (allow_active and training.status == "active"):
         raise HTTPException(409, "Сначала завершите тренировку")
     if not key or len(key) > 200:
         raise HTTPException(422, "Нужен Idempotency-Key длиной до 200 символов")
@@ -111,7 +111,7 @@ async def upload_photo(tid: str, request: Request, session: Session, uid: Uid,
         if len(data) + len(chunk) > MAX_UPLOAD_BYTES:
             raise HTTPException(413, "Фотография больше 12 МБ")
         data.extend(chunk)
-    return await add_photo(session, uid, tid, bytes(data), key)
+    return await add_photo(session, uid, tid, bytes(data), key, allow_active=True)
 
 
 async def owned_photo(session, uid, tid, pid):

@@ -25,11 +25,12 @@ class TrainingMemoriesTest(unittest.IsolatedAsyncioTestCase):
     asyncSetUp = fixtures.AuthPostgresTest.asyncSetUp
     asyncTearDown = fixtures.AuthPostgresTest.asyncTearDown
     login = fixtures.AuthPostgresTest.login
-    async def make_training(self, h):
+    async def make_training(self, h, *, finish=True):
         r = await self.client.post("/api/v1/trainings", headers=h, json={"date": "2026-11-05"})
         self.assertEqual(r.status_code, 201, r.text)
         tid = r.json()["id"]
-        await self.client.post(f"/api/v1/trainings/{tid}/finish", headers=h, json={})
+        if finish:
+            await self.client.post(f"/api/v1/trainings/{tid}/finish", headers=h, json={})
         return tid
 
     async def test_comment_is_versioned_and_private_even_without_s3(self):
@@ -50,7 +51,7 @@ class TrainingMemoriesTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_photos_are_private_retry_safe_and_deletable(self):
         a, b = await self.login("7301"), await self.login("7302")
-        tid = await self.make_training(a)
+        tid = await self.make_training(a, finish=False)
         url = f"/api/v1/trainings/{tid}/photos"
         raw = image_bytes()
         store = MemoryStore()
@@ -59,6 +60,8 @@ class TrainingMemoriesTest(unittest.IsolatedAsyncioTestCase):
             r = await self.client.post(url, headers=upload, content=raw)
             self.assertEqual(r.status_code, 201, r.text)
             photo = r.json()
+            finished = await self.client.post(f"/api/v1/trainings/{tid}/finish", headers=a, json={})
+            self.assertEqual(finished.status_code, 200, finished.text)
             again = await self.client.post(url, headers=upload, content=raw)
             self.assertEqual(again.json()["id"], photo["id"])
             self.assertEqual(len(store.objects), 2)

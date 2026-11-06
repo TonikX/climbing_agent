@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { X, Check, Search } from "lucide-react";
 import { activeTraining, request, type Training, type Attempt } from "./api";
+import { TrainingPhotoPicker, useTrainingPhotoQueue } from "./TrainingMemories";
 import "./attempt-form.css";
 
 export type Entry = {
@@ -196,6 +197,9 @@ export function AttemptForm({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [savedTrainingId, setSavedTrainingId] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState("");
+  const photos = useTrainingPhotoQueue(csrf, demo);
   const [area, setArea] = useState<Entry>(empty);
   const [sector, setSector] = useState<Entry>(empty);
   const [route, setRoute] = useState<Entry>(empty);
@@ -340,6 +344,7 @@ export function AttemptForm({
         is_test: test,
         route_snapshot: snapshot,
       });
+      await photos.upload("demo");
       setSaved(true);
       return;
     }
@@ -376,17 +381,28 @@ export function AttemptForm({
         },
       );
       setSavedAttempt(result.attempt);
+      setSavedTrainingId(result.trainingId);
       setTraining(
         await request<Training>(
           `/trainings/${encodeURIComponent(result.trainingId)}`,
         ),
       );
       setSaved(true);
+      await uploadPhotos(result.trainingId);
     } catch (e) {
       setError((e as Error).message);
     } finally {
       pending.current = false;
       setBusy(false);
+    }
+  }
+
+  async function uploadPhotos(trainingId: string) {
+    setPhotoError("");
+    try {
+      await photos.upload(trainingId);
+    } catch (e) {
+      setPhotoError((e as Error).message);
     }
   }
   function nextGymAttempt(same: boolean) {
@@ -448,7 +464,34 @@ export function AttemptForm({
               ? "Это демонстрация. Данные не отправлялись на сервер."
               : "Запись сохранена в вашем журнале. Она также доступна в Telegram-боте."}
           </p>
-          {indoor && (
+          {photoError && (
+            <div role="alert" className="alert alert-danger">
+              <p>Пролаз сохранён. Не все фото загрузились. {photoError}</p>
+              <TrainingPhotoPicker queue={photos} disabled={busy} />
+              <button
+                type="button"
+                className="btn btn-outline-secondary"
+                disabled={busy || !photos.files.length}
+                onClick={async () => {
+                  if (pending.current || !savedTrainingId) return;
+                  pending.current = true;
+                  setBusy(true);
+                  try {
+                    await uploadPhotos(savedTrainingId);
+                  } finally {
+                    pending.current = false;
+                    setBusy(false);
+                  }
+                }}
+              >
+                Повторить загрузку фото
+              </button>
+            </div>
+          )}
+          {busy && photos.files.length > 0 && (
+            <p role="status">Загружаем фотографии…</p>
+          )}
+          {indoor && !photos.files.length && !busy && (
             <div className="training-buttons">
               <button
                 className="btn btn-outline-secondary"
@@ -466,7 +509,11 @@ export function AttemptForm({
               </button>
             </div>
           )}
-          <button className="capture-submit" onClick={demo ? onClose : onSaved}>
+          <button
+            className="capture-submit"
+            disabled={busy}
+            onClick={demo ? onClose : onSaved}
+          >
             Вернуться в журнал
           </button>
         </div>
@@ -762,6 +809,7 @@ export function AttemptForm({
               Тестовый пролаз — не учитывать в статистике
             </label>
           </fieldset>
+          <TrainingPhotoPicker queue={photos} disabled={busy || !ready} />
           <div className="capture-footer">
             <button
               className="btn btn-outline-secondary"

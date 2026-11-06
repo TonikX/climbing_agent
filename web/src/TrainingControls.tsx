@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { activeTraining, request, type Training } from "./api";
 import * as fixtures from "./demo";
 import "./training-controls.css";
-import { TrainingMemoriesDialog } from "./TrainingMemories";
+import {
+  TrainingMemoriesDialog,
+  TrainingPhotoPicker,
+  useTrainingPhotoQueue,
+} from "./TrainingMemories";
 
 export function TrainingControls({
   csrf,
@@ -27,6 +31,8 @@ export function TrainingControls({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [mode, setMode] = useState<"start" | "finish" | null>(null);
+  const [started, setStarted] = useState<Training | null>(null);
+  const photos = useTrainingPhotoQueue(csrf, demo);
   const [date, setDate] = useState(() =>
     new Intl.DateTimeFormat("en-CA", {
       timeZone: timezone,
@@ -96,15 +102,24 @@ export function TrainingControls({
               }
             : null,
         );
+        await photos.upload("demo");
         setMode(null);
       } else {
-        const result = await request<Training>(path, undefined, {
-          method: "POST",
-          csrf,
-          body,
-          key: keys.current.get(fingerprint),
-        });
+        const result =
+          started ??
+          (await request<Training>(path, undefined, {
+            method: "POST",
+            csrf,
+            body,
+            key: keys.current.get(fingerprint),
+          }));
         if (mode === "finish") setCompleted(result);
+        if (mode === "start") {
+          setStarted(result);
+          setActive(result);
+          await photos.upload(result.id);
+        }
+        setStarted(null);
         setMode(null);
         onChanged();
       }
@@ -113,6 +128,16 @@ export function TrainingControls({
     } finally {
       locked.current = false;
       setSaving(false);
+    }
+  }
+
+  function closeForm() {
+    setMode(null);
+    setError("");
+    photos.select([]);
+    if (started) {
+      setStarted(null);
+      onChanged();
     }
   }
   return (
@@ -215,16 +240,23 @@ export function TrainingControls({
           onCancel={(e) => {
             e.preventDefault();
             if (!saving) {
-              setMode(null);
-              setError("");
+              closeForm();
             }
           }}
         >
           <form onSubmit={save}>
             <h2 id="training-dialog-title">
-              {mode === "start" ? "Начать тренировку" : "Завершить тренировку?"}
+              {started
+                ? "Тренировка начата"
+                : mode === "start"
+                  ? "Начать тренировку"
+                  : "Завершить тренировку?"}
             </h2>
-            {mode === "start" ? (
+            {started ? (
+              <p>
+                Тренировка сохранена. Можно повторить загрузку оставшихся фото.
+              </p>
+            ) : mode === "start" ? (
               <>
                 <p>Где будет тренировка?</p>
                 <div className="training-buttons" aria-label="Место тренировки">
@@ -292,6 +324,9 @@ export function TrainingControls({
                 обрабатывает записи, сначала дождитесь их сохранения.
               </p>
             )}
+            {mode === "start" && (
+              <TrainingPhotoPicker queue={photos} disabled={saving} />
+            )}
             {error && (
               <p role="alert" className="training-error alert alert-danger">
                 {error}
@@ -302,12 +337,9 @@ export function TrainingControls({
                 className="btn btn-outline-secondary"
                 type="button"
                 disabled={saving}
-                onClick={() => {
-                  setMode(null);
-                  setError("");
-                }}
+                onClick={closeForm}
               >
-                Отмена
+                {started ? "Закрыть" : "Отмена"}
               </button>
               <button
                 className="training-primary btn btn-primary"
@@ -316,9 +348,11 @@ export function TrainingControls({
               >
                 {saving
                   ? "Сохраняем…"
-                  : mode === "start"
-                    ? "Начать тренировку"
-                    : "Завершить"}
+                  : started
+                    ? "Повторить загрузку фото"
+                    : mode === "start"
+                      ? "Начать тренировку"
+                      : "Завершить"}
               </button>
             </div>
           </form>

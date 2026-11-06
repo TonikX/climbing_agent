@@ -40,6 +40,86 @@ async function photoRequest(
   }
 }
 
+export function useTrainingPhotoQueue(csrf: string, demo: boolean) {
+  const [files, setFiles] = useState<{ file: File; key: string }[]>([]);
+  const [error, setError] = useState("");
+
+  function select(selected: File[]) {
+    if (
+      selected.length > 20 ||
+      selected.some(
+        (file) =>
+          !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+          file.size > 12 * 1024 * 1024,
+      )
+    ) {
+      setError("Выберите до 20 фото в JPEG, PNG или WebP, каждое до 12 МБ.");
+      return;
+    }
+    setError("");
+    setFiles(selected.map((file) => ({ file, key: crypto.randomUUID() })));
+  }
+
+  async function upload(trainingId: string) {
+    for (const item of files) {
+      if (!demo) {
+        await photoRequest(
+          `/trainings/${encodeURIComponent(trainingId)}/photos`,
+          csrf,
+          "POST",
+          item.file,
+          item.key,
+        );
+      }
+      setFiles((remaining) => remaining.filter(({ key }) => key !== item.key));
+    }
+  }
+
+  return { files, error, select, upload };
+}
+
+export function TrainingPhotoPicker({
+  queue,
+  disabled,
+}: {
+  queue: ReturnType<typeof useTrainingPhotoQueue>;
+  disabled: boolean;
+}) {
+  return (
+    <div className="memory-upload">
+      <label>
+        Фотографии к тренировке
+        <input
+          type="file"
+          className="form-control"
+          accept="image/jpeg,image/png,image/webp"
+          multiple
+          disabled={disabled}
+          onChange={(event) => {
+            queue.select(Array.from(event.currentTarget.files ?? []));
+            event.currentTarget.value = "";
+          }}
+        />
+      </label>
+      <small>JPEG, PNG, WebP · до 12 МБ на фото</small>
+      {queue.files.length > 0 && (
+        <div>
+          <span>К загрузке: {queue.files.length} </span>
+          <button
+            type="button"
+            className="btn btn-link"
+            disabled={disabled}
+            onClick={() => queue.select([])}
+          >
+            Убрать выбранные фото
+          </button>
+        </div>
+      )}
+      {queue.error && <p role="alert">{queue.error}</p>}
+    </div>
+  );
+}
+
 export function TrainingMemories({
   training,
   csrf,
@@ -239,7 +319,8 @@ export function TrainingMemories({
           >
             Сохранить комментарий
           </button>
-          {training.status === "completed" && (
+          {(training.status === "active" ||
+            training.status === "completed") && (
             <div className="memory-upload">
               {data.uploads_enabled ? (
                 <label>
