@@ -59,6 +59,31 @@
   font-size: clamp(1rem, 2vw, 1.22rem);
   margin-block: 22px;
 }
+.landing-entry-points {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+}
+.landing-entry-points section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 14px;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 16px;
+  background: var(--journal-soft);
+}
+.landing .landing-entry-points h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+.landing-entry-points h2 svg { color: var(--landing-accent); flex: none; }
+.landing-entry-points p { font-size: .9rem; }
+.landing-entry-points a { margin-top: auto; font-size: .9rem; padding: 8px 10px; }
+.landing-entry-points a svg { flex: none; }
 .landing-cta, .landing-demo {
   display: inline-flex;
   align-items: center;

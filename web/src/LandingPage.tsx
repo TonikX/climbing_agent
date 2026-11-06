@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUpRight, Check, Image, MapPin, Mountain, Send } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Check, Image, MapPin, Monitor, Mountain, Send } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 import "./landing.css";
 
@@ -46,15 +46,22 @@ export function LandingPage({
             <p className="landing-kicker">Личный журнал скалолаза</p>
             <h1>Запоминай пролазы. Следи за прогрессом.</h1>
             <p className="landing-lead">
-              Веди журнал тренировок на скалах и в зале. Записывай пролазы
-              голосом или текстом в Telegram, сравнивай результаты на сайте
-              и собирай посты с фотографиями после тренировки или выезда.
+              Веди один журнал тренировок на скалах и в зале. Записи из
+              Telegram-бота появляются в твоём журнале на сайте.
             </p>
-            <div className="landing-actions">
-              <a className="landing-cta" href={botUrl}>
-                Запросить доступ в Telegram <ArrowUpRight size={17} aria-hidden="true" />
-              </a>
-              <a className="landing-demo" href="/?demo=1">Посмотреть демо</a>
+            <div className="landing-entry-points">
+              <section>
+                <h2><Send size={19} aria-hidden="true" /> Telegram-бот</h2>
+                <p>Начинай тренировки и записывай пролазы голосом или текстом прямо на месте.</p>
+                <a className="landing-cta" href={botUrl}>
+                  Запросить доступ в боте <ArrowUpRight size={17} aria-hidden="true" />
+                </a>
+              </section>
+              <section>
+                <h2><Monitor size={19} aria-hidden="true" /> Веб-интерфейс</h2>
+                <p>Смотри журнал и статистику, сравнивай результаты и собирай посты с фотографиями.</p>
+                <a className="landing-demo" href="/?demo=1">Посмотреть демо сайта</a>
+              </section>
             </div>
             <p className="landing-caption">Доступ подтверждается вручную. Демо открывается без входа.</p>
           </div>
