@@ -45,6 +45,7 @@ import { AttemptForm } from "./AttemptForm";
 import { BelaySummary } from "./BelaySummary";
 import { TrainingControls } from "./TrainingControls";
 import { TrainingMemories } from "./TrainingMemories";
+import { TrainingPost } from "./TrainingPost";
 import { TrainingEdit } from "./TrainingEdit";
 import { AttemptEdit } from "./AttemptEdit";
 import "./bootstrap-theme.css";
@@ -808,6 +809,9 @@ function App() {
                           </p>
                         </div>
                         <div className="training-buttons">
+                          {selected.status === "completed" && (
+                            <TrainingPost key={selected.id} training={selected} demo={isDemo} />
+                          )}
                           <button
                             className="btn btn-outline-secondary"
                             onClick={() => setEditing(true)}

@@ -40,3 +40,14 @@
 .training-memories .alert button {
   margin: 0.4rem;
 }
+.training-dialog .training-post-photo-choice {
+  display: flex;
+  align-items: center;
+}
+.training-dialog .training-post-photo-choice input {
+  min-height: 0;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  margin-top: 0;
+}

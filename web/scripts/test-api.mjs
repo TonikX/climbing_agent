@@ -16,6 +16,33 @@ const api = await import(
   "data:text/javascript;base64," + Buffer.from(js).toString("base64")
 );
 
+test("training post counts recorded outcomes and leaves test attempts out", async () => {
+  const source = await readFile(new URL("../src/training-post.ts", import.meta.url), "utf8");
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 },
+  }).outputText;
+  const { buildTrainingPost } = await import(
+    "data:text/javascript;base64," + Buffer.from(compiled).toString("base64")
+  );
+  const caption = buildTrainingPost({
+    local_date: "2026-11-06", environment: "outdoor", notes: "Хороший день на скалах.",
+    locations: [{ id: "real", name: "Гейкбаири" }, { id: "test", name: "Тестовый район" }],
+    sectors: ["Тестовый сектор"],
+    attempts: [
+      { attempts: 3, reached_top: true, clean_ascent: true, is_test: false,
+        route_snapshot: { name: "Engesh", grade: "6A", areaId: "real" } },
+      { attempts: 2, reached_top: null, clean_ascent: null, is_test: false, route_snapshot: {} },
+      { attempts: 99, reached_top: true, clean_ascent: true, is_test: true,
+        route_snapshot: { name: "Тестовая трасса", areaId: "test" } },
+    ],
+  });
+  assert.match(caption, /Попыток — 5 · До конца — 1 · Чисто — 1/);
+  assert.match(caption, /Engesh · 6A/);
+  assert.match(caption, /Гейкбаири/);
+  assert.match(caption, /Хороший день на скалах/);
+  assert.doesNotMatch(caption, /Тестов/);
+});
+
 test("attempt edit reloads canonical training after a versioned patch", async () => {
   const original = globalThis.fetch;
   const calls = [];
