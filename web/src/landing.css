@@ -49,7 +49,7 @@
   text-transform: uppercase;
 }
 .landing h1 {
-  font-size: clamp(2.45rem, 6.3vw, 5rem);
+  font-size: clamp(2.4rem, 5.3vw, 4.3rem);
   line-height: 1.04;
   letter-spacing: -.06em;
   font-weight: 800;
@@ -132,7 +132,7 @@
 .landing-saved small { display: block; }
 .landing-example-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 .landing .landing-preview h2 { font-size: 1.22rem; margin-bottom: 16px; }
@@ -169,12 +169,12 @@
   background: var(--journal-soft);
 }
 .landing-catalog > svg { flex: none; color: var(--landing-accent); }
-.landing-catalog h2 { margin-bottom: 8px; }
+.landing-catalog h2 { margin-bottom: 8px; font-size: clamp(1.2rem, 2.5vw, 1.65rem); }
 .landing-catalog p { margin: 0; }
 .landing-photo-section { margin-bottom: 36px; }
 .landing-photo-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 .landing-photo-grid img {
@@ -184,16 +184,23 @@
   object-fit: cover;
   border-radius: 16px;
 }
-.landing-photo-grid img:first-child {
-  grid-column: span 2;
-  object-position: center 65%;
+.landing-start {
+  padding: clamp(24px, 5vw, 48px);
+  margin-block: 48px;
+  background: var(--journal-soft);
+  border: 1px solid var(--bs-border-color);
+  border-radius: 22px;
+  text-align: center;
 }
+.landing-start h2 { margin-bottom: 12px; }
+.landing-start .landing-actions { justify-content: center; margin-top: 24px; }
+.landing a:focus-visible { outline: 3px solid var(--landing-accent); outline-offset: 4px; }
 .landing-footer { border-top: 1px solid var(--bs-border-color); }
 .landing-notice { margin-top: 12px; }
 @media (max-width: 740px) {
   .landing-hero, .landing-example-grid { grid-template-columns: 1fr; }
-  .landing-photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .landing-photo-grid img:first-child { height: clamp(210px, 57vw, 320px); }
+  .landing-photo-grid { gap: 8px; }
+  .landing-photo-grid img { height: clamp(150px, 42vw, 260px); border-radius: 12px; }
   .landing-header { gap: 10px; }
   .landing-header .landing-actions { gap: 10px; }
   .landing-header .theme-toggle span { display: none; }
