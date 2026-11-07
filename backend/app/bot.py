@@ -41,11 +41,14 @@ async def webhook(request: Request):
         if len(body) > 128_000:
             raise HTTPException(413, "Update too large")
     try:
-        update = Update.model_validate_json(body)
+        Update.model_validate_json(body)
     except (ValidationError, ValueError):
         raise HTTPException(422, "Invalid update")
     try:
-        result = await request.app.state.client.post("/api/v1/internal/telegram/updates", json=update.model_dump(mode="json", exclude_none=True))
+        # Aiogram can insert non-JSON defaults into nested Telegram message models.
+        result = await request.app.state.client.post(
+            "/api/v1/internal/telegram/updates", content=bytes(body), headers={"Content-Type": "application/json"},
+        )
         result.raise_for_status()
     except httpx.HTTPError:
         # Telegram retries: never return 200 on a failed or uncertain commit.
