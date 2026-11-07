@@ -142,6 +142,11 @@ async def import_gyms(groups, apply):
                 values["city"] = gym.city
             if gym.region:
                 values["region"] = gym.region
+            if item and item.gym_details_source:
+                # A later map import should not undo reviewed branch names or cities.
+                values.pop("name", None)
+                if item.city:
+                    values.pop("city", None)
             if not item:
                 counts[gym.country]["created"] += 1
                 if apply:

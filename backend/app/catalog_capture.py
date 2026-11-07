@@ -172,9 +172,20 @@ async def handle(session, user, job, reply):
         current = await place(session, training)
         label = (f"Скалодром: {current['region'] or 'Не указан'}" if training.environment == "indoor" else
                  f"Регион: {current['region'] or 'Не указан'}\nСектор: {current['sector'] or 'Не указан'}")
+        keyboard = [[button("✏️ Изменить место" if current["region"] else "📍 Указать место", "training:location:change")],
+                    [button("← Текущая тренировка", "training:details:current")]]
+        if training.environment == "indoor" and training.primary_location_id:
+            gym = await session.get(Location, training.primary_location_id)
+            if gym:
+                address = ", ".join(part for part in (gym.city, gym.address) if part)
+                if address:
+                    label += "\n" + address
+                if gym.gym_closed:
+                    label += "\nСкалодром закрыт."
+                if gym.website:
+                    keyboard.insert(0, [{"text": "Сайт скалодрома", "url": gym.website}])
         await reply(session, job, "📍 Место текущей тренировки\n" + label,
-            [[button("✏️ Изменить место" if current["region"] else "📍 Указать место", "training:location:change")],
-             [button("← Текущая тренировка", "training:details:current")]])
+                    keyboard)
         return True
     if opening:
         facts = dict(dialog.data.get("facts", {})) if command == "catalog:choose" and valid_draft(dialog, training.id) else {}

@@ -157,6 +157,9 @@ class CatalogSearchItem(BaseModel):
     country: str | None
     city: str | None = None
     region: str | None = None
+    address: str | None = None
+    website: str | None = None
+    closed: bool | None = None
     type: str | None
     visibility: str | None
     match: Literal["exact", "similar"]

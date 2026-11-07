@@ -14,6 +14,9 @@ export type Entry = {
   city?: string | null;
   region?: string | null;
   country?: string | null;
+  address?: string | null;
+  website?: string | null;
+  closed?: boolean | null;
 };
 type Kind = "locations" | "sections" | "routes";
 const empty: Entry = { name: "" };
@@ -146,10 +149,11 @@ export function CatalogField({
             >
               <strong>
                 {v.name}
+                {v.closed ? " (закрыт)" : ""}
                 {v.grade ? ` · ${v.grade}` : ""}
               </strong>
               <small>
-                {(kind === "locations" ? [...new Set([v.city, v.region, v.country])] : [v.location, v.section]).filter(Boolean).join(" · ")}
+                {(kind === "locations" ? [...new Set([v.city, v.address || v.region, v.city ? null : v.country])] : [v.location, v.section]).filter(Boolean).join(" · ")}
               </small>
             </button>
           ))}
@@ -178,6 +182,7 @@ export function CatalogField({
           ? "Выбрано из БД"
           : "Новое название сохранится в личном каталоге"}
       </small>
+      {value.website && <small><a href={value.website} target="_blank" rel="noreferrer">Сайт скалодрома</a></small>}
       {kind === "locations" && locationType === "gym" && (
         <small>
           Данные каталога: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a> · <a href="/api/v1/catalog-data/osm-gyms" target="_blank" rel="noreferrer">Выгрузка</a>.

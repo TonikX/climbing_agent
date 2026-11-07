@@ -61,7 +61,9 @@ async def handle(session, user, job, reply):
                                                           "ids": [item["id"] for item in items]})
         rows = []
         for index, item in enumerate(items):
-            label = " · ".join(dict.fromkeys(x for x in (item["name"], item["city"], item["region"], item["country"]) if x))
+            name = item["name"] + (" (закрыт)" if item["closed"] else "")
+            label = " · ".join(dict.fromkeys(x for x in (name, item["city"], item["address"] or item["region"],
+                                                          None if item["city"] else item["country"]) if x))
             rows.append([button(label[:100], f"gym-place:{token}:{index}")])
         rows += [[button("➕ Использовать своё название", f"gym-place:{token}:own")], [button("Отмена", "/cancel")]]
         heading = "Выберите скалодром" if items else "В каталоге нет совпадений"

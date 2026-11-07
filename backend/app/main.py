@@ -46,7 +46,8 @@ async def osm_gyms_open_data(session: Session, response: Response):
     """Redistributable OSM catalogue subset; never includes personal gyms."""
     rows = await session.execute(select(
         Location.name, Location.country, Location.region, Location.city,
-        Location.latitude, Location.longitude, ExternalRef.url,
+        Location.latitude, Location.longitude, Location.address, Location.website,
+        Location.gym_closed.label("closed"), Location.gym_details_source.label("details_source"), ExternalRef.url,
     ).join(ExternalRef, ExternalRef.location_id == Location.id).where(
         ExternalRef.system == "openstreetmap", ExternalRef.entity_type == "location",
         Location.type == "gym", Location.visibility == "public", Location.owner_id.is_(None),

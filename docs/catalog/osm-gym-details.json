@@ -1,0 +1,353 @@
+[
+  {
+    "osm_id": "node/10601320216",
+    "city": "Санкт-Петербург",
+    "address": "переулок Челиева, 17Б",
+    "website": "https://activity-club.ru/",
+    "closed": true,
+    "source_url": "https://activity-club.ru/"
+  },
+  {
+    "osm_id": "node/8021135962",
+    "name": "BigWall Sport — ВДНХ",
+    "city": "Москва",
+    "address": "проспект Мира, 119, стр. 22",
+    "closed": true,
+    "source_url": "https://xn--80aiqfgkbpd2i.xn--80adxhks/"
+  },
+  {
+    "osm_id": "node/7883089057",
+    "name": "Climb Lab — Бутырская",
+    "city": "Москва",
+    "address": "Огородный проезд, 10, стр. 6",
+    "website": "https://climb-lab.ru/",
+    "source_url": "https://climb-lab.ru/"
+  },
+  {
+    "osm_id": "node/4085902639",
+    "city": "Уфа",
+    "address": "Луганская улица, 1",
+    "website": "https://flypark.pro/",
+    "source_url": "https://flypark.pro/"
+  },
+  {
+    "osm_id": "node/12957827450",
+    "city": "Владивосток",
+    "address": "Тунгусская улица, 53/2",
+    "website": "https://vk.com/vl.climb",
+    "source_url": "https://yogazovet.ru/onsight-vladivostok/"
+  },
+  {
+    "osm_id": "node/13509660380",
+    "name": "Rock and Wall — Радищева",
+    "city": "Екатеринбург",
+    "address": "улица Радищева, 55",
+    "website": "https://rockandwall.ru/",
+    "source_url": "https://rockandwall.ru/price"
+  },
+  {
+    "osm_id": "node/9843457969",
+    "name": "SportStation",
+    "city": "Москва",
+    "address": "Новоостаповская улица, 5, стр. 2",
+    "website": "https://climb.station.club/",
+    "source_url": "https://climb.station.club/"
+  },
+  {
+    "osm_id": "node/841829759",
+    "city": "Владивосток",
+    "address": "улица Каплунова, 7",
+    "website": "https://vk.com/vlrock",
+    "source_url": "https://fitonist.ru/vladrock/"
+  },
+  {
+    "osm_id": "node/7894542453",
+    "name": "Высота",
+    "city": "Санкт-Петербург",
+    "address": "проспект Науки, 10, корп. 1",
+    "website": "https://t.me/spbvysota",
+    "source_url": "https://sankt-peterburg.spravka-region.ru/tags/skalodromy/Vysota-skalodrom-93"
+  },
+  {
+    "osm_id": "node/3102089229",
+    "city": "Пермь",
+    "address": "улица Тимирязева, 26А",
+    "website": "https://vk.com/atmosfera_perm",
+    "closed": true,
+    "source_url": "https://www.business-class.su/news/2024/05/03/v-centre-permi-zakrylsya-prorabotavshii-pochti-10-let-batut-centr"
+  },
+  {
+    "osm_id": "node/5674676507",
+    "name": "Балтийский берег",
+    "city": "Санкт-Петербург",
+    "address": "улица Черняховского, 49А",
+    "website": "https://www.balticbereg.ru/sdushor",
+    "source_url": "https://www.balticbereg.ru/sdushor"
+  },
+  {
+    "osm_id": "node/3103609241",
+    "city": "Пермь",
+    "address": "улица Старцева, 1А",
+    "website": "https://vk.com/perm_vertical",
+    "source_url": "https://maps.climbingpro.ru/city/perm/"
+  },
+  {
+    "osm_id": "way/858046301",
+    "name": "ФОК «Вертикаль»",
+    "city": "Апатиты",
+    "address": "проспект Сидоренко, 12",
+    "website": "https://fskatlet51.gosuslugi.ru/grafik-zanyatiy/",
+    "source_url": "https://sport.gov-murman.ru/polozhenie_skalolazanie-25.pdf"
+  },
+  {
+    "osm_id": "node/9874108551",
+    "name": "Скалодром «Экстрим»",
+    "city": "Москва",
+    "address": "Смольная улица, 63Б",
+    "website": "https://www.rock-climbing.ru/",
+    "source_url": "https://www.rock-climbing.ru/contacts/"
+  },
+  {
+    "osm_id": "node/3100272811",
+    "city": "Пермь",
+    "address": "Автозаводская улица, 21",
+    "website": "https://vk.com/gekonclub.perm",
+    "source_url": "https://maps.climbingpro.ru/city/perm/"
+  },
+  {
+    "osm_id": "node/4276967795",
+    "city": "Череповец",
+    "address": "ул. Гоголя, 43А",
+    "website": "https://vk.com/grani_club",
+    "source_url": "https://gid.cherinfo.ru/621-grani-ekstrim-centr-skalodrom"
+  },
+  {
+    "osm_id": "node/13509660381",
+    "name": "Край света — Тверитина",
+    "city": "Екатеринбург",
+    "address": "ул. Тверитина, 45",
+    "website": "https://kraisveta.com/",
+    "source_url": "https://kraisveta.com/"
+  },
+  {
+    "osm_id": "node/8919285577",
+    "name": "Край света — Толмачёва",
+    "city": "Екатеринбург",
+    "address": "ул. Толмачёва, 22",
+    "website": "https://kraisveta.com/",
+    "closed": true,
+    "source_url": "https://kraisveta.com/news/tpost/tyhaxgseg1-pereezd-skalodroma"
+  },
+  {
+    "osm_id": "node/4892917121",
+    "city": "Санкт-Петербург",
+    "address": "просп. Динамо, 44, лит. Б",
+    "website": "https://lu4.su/",
+    "source_url": "https://lu4.su/"
+  },
+  {
+    "osm_id": "node/5674430871",
+    "city": "Санкт-Петербург",
+    "address": "ул. Матроса Железняка, 57А",
+    "website": "https://neolit.club/",
+    "source_url": "https://neolit.club/contacts/"
+  },
+  {
+    "osm_id": "way/223542442",
+    "city": "Петрозаводск",
+    "address": "ул. Балтийская, 5Б, стр. 2",
+    "website": "https://vk.com/skalodromptz1",
+    "source_url": "https://companies.rbc.ru/id/1101001001540-ooo-petrozavodskij-skalodrom/"
+  },
+  {
+    "osm_id": "node/11766356245",
+    "name": "Северная стена — Бухарестская",
+    "city": "Санкт-Петербург",
+    "address": "ул. Фучика, 10, корп. 2, лит. Е",
+    "website": "https://severnayastena.ru/",
+    "closed": true,
+    "source_url": "https://severnayastena.ru/"
+  },
+  {
+    "osm_id": "node/9124072117",
+    "name": "Северная стена — Боулдер (Петроградская)",
+    "city": "Санкт-Петербург",
+    "address": "ул. Газовая, 10, лит. З",
+    "website": "https://severnayastena.ru/",
+    "source_url": "https://severnayastena.ru/"
+  },
+  {
+    "osm_id": "node/2628201529",
+    "city": "Пермь",
+    "address": "ш. Космонавтов, 158А, корп. 3",
+    "website": "https://skalaperm.ru/",
+    "source_url": "https://skalaperm.ru/"
+  },
+  {
+    "osm_id": "node/2828503040",
+    "city": "Москва",
+    "address": "Кутузовский просп., 36, стр. 13/14",
+    "website": "https://skala-city.ru/",
+    "source_url": "https://skala-city.ru/"
+  },
+  {
+    "osm_id": "way/1105050520",
+    "name": "Скалодром «Серфприют»",
+    "city": "Должанская",
+    "address": "коса Долгая, база отдыха «Серфприют»",
+    "website": "https://surf-shelter.ru/",
+    "source_url": "https://surf-shelter.ru/"
+  },
+  {
+    "osm_id": "node/4884889913",
+    "city": "Москва",
+    "address": "Доброслободская ул., 21",
+    "website": "https://limestone.su/",
+    "source_url": "https://limestone.su/"
+  },
+  {
+    "osm_id": "node/2828435634",
+    "city": "Москва",
+    "address": "Вятская ул., 27, стр. 12",
+    "website": "https://vk.com/redpoint_msk",
+    "source_url": "https://detinform.ru/skalodrom-red-point.html"
+  },
+  {
+    "osm_id": "node/4985569021",
+    "city": "Вологда",
+    "address": "Пошехонское ш., 18Д",
+    "website": "https://vk.com/skalodromkub",
+    "source_url": "https://travel-vologda.ru/napravleniya/vologda/za-vpechatleniyami/czentr-aktivnogo-otdyixa-kub"
+  },
+  {
+    "osm_id": "node/5564178526",
+    "city": "Москва",
+    "address": "Новодмитровская ул., 5А, стр. 3",
+    "website": "https://climbin.ru/",
+    "source_url": "https://climbin.ru/price"
+  },
+  {
+    "osm_id": "node/2068131564",
+    "city": "Зеленоград",
+    "address": "4922-й проезд, 4, стр. 3",
+    "source_url": "https://c-f-r.ru/halls/404"
+  },
+  {
+    "osm_id": "relation/11501323",
+    "name": "БИГВОЛ Лужники",
+    "city": "Москва",
+    "address": "улица Лужники, 24, строение 46",
+    "website": "https://bigwallsport.ru/luzhniki",
+    "source_url": "https://bigwallsport.ru/luzhniki"
+  },
+  {
+    "osm_id": "node/2903803382",
+    "city": "Москва",
+    "address": "Ленинградское шоссе, 25А, строение 4",
+    "source_url": "https://maps.climbingpro.ru/marina-club/"
+  },
+  {
+    "osm_id": "node/6810893686",
+    "city": "Москва",
+    "address": "Электролитный проезд, 7Б, СК «КАНТ»",
+    "website": "https://atmosfera.rocks/skalodrom/",
+    "source_url": "https://atmosfera.rocks/skalodrom/"
+  },
+  {
+    "osm_id": "node/12896723268",
+    "city": "село санатория Восход",
+    "address": "Калужская область, Жуковский район, село санатория Восход",
+    "website": "https://t-camp.ru/",
+    "source_url": "https://visit-kaluga.ru/catalog/entry/t-park-territoriya-bezopasnogo-ekstrima/"
+  },
+  {
+    "osm_id": "node/5674577097",
+    "city": "Санкт-Петербург",
+    "address": "Ольховая улица, 18",
+    "website": "https://vk.com/tanren",
+    "source_url": "https://maps.climbingpro.ru/tanren/"
+  },
+  {
+    "osm_id": "node/1402188633",
+    "city": "Санкт-Петербург",
+    "address": "Бронницкая улица, 24, 2-й этаж",
+    "website": "https://www.climbingcenter.ru/",
+    "source_url": "https://www.climbingcenter.ru/contacts"
+  },
+  {
+    "osm_id": "way/26541998",
+    "name": "Скалодром «Алькор» (спортивная школа № 2)",
+    "city": "Тюмень",
+    "address": "улица Хохрякова, 88",
+    "website": "https://vk.com/ssh_2ty",
+    "source_url": "https://56.ru/text/entertainment/2026/06/04/76442513/"
+  },
+  {
+    "osm_id": "node/1428188196",
+    "city": "Томск",
+    "address": "Комсомольский проспект, 57",
+    "website": "https://vk.com/ariadna_tpu",
+    "source_url": "https://tomsk.yp.ru/list/sport_uchebnye_organizatsii/"
+  },
+  {
+    "osm_id": "node/9333814110",
+    "city": "Сочи",
+    "website": "https://vk.com/tkserpantin",
+    "source_url": "https://poiexplorer.com/europe/russia/krasnodarskii-krai/sochi-district/kashtany/recreation"
+  },
+  {
+    "osm_id": "node/12500645560",
+    "city": "Москва",
+    "address": "3-я Песчаная улица, 2, строение 1",
+    "website": "https://climbingcska.ru/",
+    "source_url": "https://climbingcska.ru/"
+  },
+  {
+    "osm_id": "node/8071577211",
+    "city": "İstanbul",
+    "address": "Rasimpaşa Mahallesi, Nüzhetefendi Sokak No: 54/A, Kadıköy",
+    "website": "https://www.boulderistanbul.com/",
+    "source_url": "https://www.boulderistanbul.com/takvim"
+  },
+  {
+    "osm_id": "node/3571968693",
+    "name": "Kısakaya Boulder Evi (Tınaztepe)",
+    "city": "Ankara",
+    "address": "Tınaztepe Mahallesi, Akyüz Sokak No: 22, Çankaya",
+    "website": "https://www.kisakayaboulder.com/",
+    "closed": true,
+    "source_url": "https://www.cocukludunya.com/mekanlar/kisa-kaya-boulder-evi-tirmanis-salonu-cankaya-ankara.html"
+  },
+  {
+    "osm_id": "node/13772872519",
+    "name": "Kısakaya Tırmanış Evi (Yaşamkent)",
+    "city": "Ankara",
+    "address": "Yaşamkent Mahallesi, 3297. Sokak No: 2M D:1, Besa Karina Plaza, Çankaya",
+    "website": "https://www.kisakayaboulder.com/",
+    "closed": true,
+    "source_url": "https://bestclimbingwalls.com/climbing-walls/kisakaya-tirmanis-salonu"
+  },
+  {
+    "osm_id": "way/1292677882",
+    "name": "Vialand Tırmanma Duvarı",
+    "city": "İstanbul",
+    "address": "Yeşilpınar Mahallesi, Şehit Metin Kaya Sokak No: 11, Eyüpsultan",
+    "website": "https://www.vialand.com/parkur/tirmanma_duvari",
+    "source_url": "https://www.vialand.com/parkur/tirmanma_duvari"
+  },
+  {
+    "osm_id": "way/665506969",
+    "name": "Görükle Spor Parkı Tırmanış Duvarı",
+    "city": "Bursa",
+    "address": "Görükle Mahallesi, Üniversite Caddesi No: 6, Nilüfer",
+    "website": "https://www.nilufer.bel.tr/kategoriler/tesisler/spor-tesisleri/gorukle-spor-parki",
+    "source_url": "https://www.nilufer.bel.tr/kategoriler/tesisler/spor-tesisleri/gorukle-spor-parki"
+  },
+  {
+    "osm_id": "way/866074083",
+    "city": "İzmir",
+    "address": "Alsancak, 1463 Sokak No: 21/A, Konak",
+    "website": "https://idadik.org/",
+    "source_url": "https://idadik.org/iletisim/"
+  }
+]

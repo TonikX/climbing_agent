@@ -43,6 +43,8 @@ async def search(session, uid, kind, query="", parent_id=None, offset=0, limit=8
         raw_names += [model.name_en, model.name_native]
     names = [func.catalog_normalize(field) for field in raw_names]
     fields = [Location.country, Location.region, Location.city]
+    if model is Location and location_type == "gym":
+        fields.append(Location.address)
     if model in (Section, Route):
         fields += [Location.name, Section.type]
     if model is Route:
@@ -90,7 +92,8 @@ async def search(session, uid, kind, query="", parent_id=None, offset=0, limit=8
             *(matches(field, translit_q) for field in translit_fields), exists(
             aliases.where(or_(matches(func.catalog_normalize(CatalogAlias.name)),
                               matches(func.catalog_translit(CatalogAlias.name), translit_q))))))
-    stmt = stmt.order_by(exact.desc(), score.desc(), model.name, model.id).offset(offset).limit(limit+1)
+    status_order = [Location.gym_closed.asc().nulls_first()] if model is Location and location_type == "gym" else []
+    stmt = stmt.order_by(exact.desc(), score.desc(), *status_order, model.name, model.id).offset(offset).limit(limit+1)
     values = (await session.execute(stmt)).all()
     items = []
     for item, rank, is_exact, country, area_name, section_name in values[:limit]:
@@ -100,6 +103,8 @@ async def search(session, uid, kind, query="", parent_id=None, offset=0, limit=8
             "parent_id": getattr(item, "location_id", None) or getattr(item, "section_id", None),
             "location": area_name, "country": country, "type": getattr(item, "type", None), "visibility": getattr(item, "visibility", None),
             "city": item.city if model is Location else None, "region": item.region if model is Location else None,
+            "address": item.address if model is Location else None, "website": item.website if model is Location else None,
+            "closed": item.gym_closed if model is Location else None,
             "match": "exact" if is_exact else "similar", "score": round(float(rank), 3)})
     return {"items": items, "next_offset": offset+limit if len(values) > limit and offset+limit <= 10000 else None}
 

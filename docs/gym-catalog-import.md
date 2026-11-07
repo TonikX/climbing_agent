@@ -24,3 +24,12 @@ compose run --rm --no-deps -T importer python -m app.osm_gyms --apply < osm-gyms
 ```
 
 `--fetch --endpoint URL` позволяет выбрать другой публичный узел Overpass. Публичная выгрузка опубликованного набора доступна по `GET /api/v1/catalog-data/osm-gyms`.
+
+## Уточнение карточек
+
+Файл `docs/catalog/osm-gym-details.json` содержит проверенные поля и ссылки на источники. Связь с тренировками сохраняется по существующему OSM ID. Известное закрытие отображается в результатах поиска. Такие записи можно выбрать для прошлых тренировок. Неподтверждённые поля оставляем пустыми.
+
+```sh
+compose run --rm --no-deps -T importer python -m app.gym_details < docs/catalog/osm-gym-details.json
+compose run --rm --no-deps -T importer python -m app.gym_details --apply < docs/catalog/osm-gym-details.json
+```
