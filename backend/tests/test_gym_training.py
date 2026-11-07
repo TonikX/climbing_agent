@@ -15,9 +15,57 @@ class GymTrainingTest(unittest.IsolatedAsyncioTestCase):
 
     async def start(self, environment="indoor", discipline="rope", day="2026-10-29"):
         headers = await self.login("9911")
-        r = await self.client.post("/api/v1/trainings",headers=headers,json=dict(date=day,environment=environment,discipline=discipline))
+        place = {"gym_name": "Тестовый зал"} if environment == "indoor" else {}
+        r = await self.client.post("/api/v1/trainings",headers=headers,json=dict(date=day,environment=environment,discipline=discipline,**place))
         self.assertEqual(r.status_code,201,r.text)
         return headers,r.json()["id"]
+
+    async def test_catalogue_suggests_only_gyms_and_requires_one_to_start(self):
+        from sqlalchemy import insert
+        from app.models import Location
+        h = await self.login("9911")
+        await self.conn.execute(insert(Location), [
+            dict(id="gym", type="gym", visibility="public", name="Скалатория", city="Москва"),
+            dict(id="rocks", type="outdoor", visibility="public", name="Скалатория", city="Москва"),
+        ])
+        response = await self.client.get("/api/v1/catalog-search/locations", headers=h,
+            params={"location_type":"gym", "q":"Skalatoria"})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual([(x["id"], x["city"]) for x in response.json()["items"]], [("gym", "Москва")])
+        body = dict(date="2026-10-29", environment="indoor")
+        for fields in ({}, {"gym_name":"   "}, {"location_id":"rocks"}):
+            rejected = await self.client.post("/api/v1/trainings", headers=h, json={**body, **fields})
+            self.assertEqual(rejected.status_code, 422, rejected.text)
+        started = await self.client.post("/api/v1/trainings", headers=h, json={**body, "location_id":"gym"})
+        self.assertEqual(started.status_code, 201, started.text)
+        self.assertEqual(started.json()["locations"][0]["name"], "Скалатория")
+
+    async def test_telegram_gym_start_waits_for_selection_and_keeps_own_gym_private(self):
+        from app.gym_capture import handle
+        from app.models import Location
+        from app.tool_service import _active
+        h = await self.login("9911")
+        uid = (await self.client.get("/api/v1/me", headers=h)).json()["id"]
+        async with AsyncSession(bind=self.conn, expire_on_commit=False, join_transaction_mode="create_savepoint") as session:
+            async with session.begin():
+                await set_user_context(session, uid)
+                user = await session.get(User, uid)
+                reply = AsyncMock()
+
+                async def send(command, query=False):
+                    job = SimpleNamespace(id=command, payload={"command": command, "gym_place_query": query})
+                    self.assertTrue(await handle(session, user, job, reply))
+
+                await send("training:start:bouldering")
+                self.assertIsNone(await _active(session, uid))
+                await send("Новый зал", query=True)
+                draft = await session.get(DialogState, uid)
+                await send(f"gym-place:{draft.data['token']}:own")
+                training = await _active(session, uid)
+                self.assertEqual(training.discipline, "bouldering")
+                gym = await session.get(Location, training.primary_location_id)
+                self.assertEqual((gym.name, gym.type, gym.visibility, gym.owner_id), ("Новый зал", "gym", "private", uid))
+                self.assertIsNone(await session.get(DialogState, uid))
 
     async def test_anonymous_routes_repeat_only_explicitly_and_are_training_local(self):
         h,tid=await self.start()

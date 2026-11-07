@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { activeTraining, request, type Training } from "./api";
 import * as fixtures from "./demo";
+import { CatalogField, type Entry } from "./AttemptForm";
 import "./training-controls.css";
 import {
   TrainingMemoriesDialog,
@@ -43,6 +44,7 @@ export function TrainingControls({
   );
   const [environment, setEnvironment] = useState("");
   const [discipline, setDiscipline] = useState("rope");
+  const [gym, setGym] = useState<Entry>({ name: "" });
   const [retry, setRetry] = useState(0);
   const modal = useRef<HTMLDialogElement>(null);
   const locked = useRef(false);
@@ -74,6 +76,10 @@ export function TrainingControls({
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (locked.current || (mode === "start" && !environment)) return;
+    if (mode === "start" && environment === "indoor" && !gym.name.trim()) {
+      setError("Выберите скалодром или введите его название.");
+      return;
+    }
     locked.current = true;
     setSaving(true);
     setError("");
@@ -81,7 +87,11 @@ export function TrainingControls({
       mode === "start"
         ? "/trainings"
         : `/trainings/${encodeURIComponent(active!.id)}/finish`;
-    const body = mode === "start" ? { date, environment, discipline } : {};
+    const gymPlace = gym.id ? { location_id: gym.id } : { gym_name: gym.name.trim() };
+    const body =
+      mode === "start"
+        ? { date, environment, discipline, ...(environment === "indoor" ? gymPlace : {}) }
+        : {};
     const fingerprint = path + JSON.stringify(body);
     if (!keys.current.has(fingerprint))
       keys.current.set(fingerprint, crypto.randomUUID());
@@ -99,6 +109,7 @@ export function TrainingControls({
                 discipline: discipline as Training["discipline"],
                 status: "active",
                 attempts: [],
+                locations: environment === "indoor" ? [{ id: "demo-gym", name: gym.name.trim(), region: null }] : [],
               }
             : null,
         );
@@ -301,19 +312,29 @@ export function TrainingControls({
                       />
                     </label>
                     {environment === "indoor" && (
-                      <label>
-                        Дисциплина
-                        <select
-                          className="form-select"
-                          value={discipline}
-                          onChange={(e) => setDiscipline(e.target.value)}
-                          disabled={saving}
-                        >
-                          <option value="rope">Трудность</option>
-                          <option value="bouldering">Боулдеринг</option>
-                          <option value="mixed">Смешанная</option>
-                        </select>
-                      </label>
+                      <>
+                        <CatalogField
+                          title="Скалодром"
+                          kind="locations"
+                          locationType="gym"
+                          value={gym}
+                          onChange={setGym}
+                          demo={demo}
+                        />
+                        <label>
+                          Дисциплина
+                          <select
+                            className="form-select"
+                            value={discipline}
+                            onChange={(e) => setDiscipline(e.target.value)}
+                            disabled={saving}
+                          >
+                            <option value="rope">Трудность</option>
+                            <option value="bouldering">Боулдеринг</option>
+                            <option value="mixed">Смешанная</option>
+                          </select>
+                        </label>
+                      </>
                     )}
                   </>
                 )}

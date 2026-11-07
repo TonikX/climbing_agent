@@ -31,7 +31,7 @@ async def target(session, uid, kind, item_id):
     return item
 
 
-async def search(session, uid, kind, query="", parent_id=None, offset=0, limit=8):
+async def search(session, uid, kind, query="", parent_id=None, offset=0, limit=8, *, location_type=None):
     if kind not in KINDS or len(query) > 200 or offset < 0 or offset > 10000 or not 1 <= limit <= 100:
         raise HTTPException(422, "Invalid catalogue search")
     # Nested RLS policies inflate the estimate: JIT compilation cost 14 s for a 40 ms query.
@@ -81,6 +81,8 @@ async def search(session, uid, kind, query="", parent_id=None, offset=0, limit=8
     elif parent_id:
         raise HTTPException(422, "Locations have no parent")
     stmt = stmt.where(visible(uid))
+    if location_type:
+        stmt = stmt.where(Location.type == location_type)
     if q:
         def matches(field, needle=q):
             return or_(field.contains(needle, autoescape=True), field.op("OPERATOR(public.%)")(needle))
@@ -97,6 +99,7 @@ async def search(session, uid, kind, query="", parent_id=None, offset=0, limit=8
             "section": section_name,
             "parent_id": getattr(item, "location_id", None) or getattr(item, "section_id", None),
             "location": area_name, "country": country, "type": getattr(item, "type", None), "visibility": getattr(item, "visibility", None),
+            "city": item.city if model is Location else None, "region": item.region if model is Location else None,
             "match": "exact" if is_exact else "similar", "score": round(float(rank), 3)})
     return {"items": items, "next_offset": offset+limit if len(values) > limit and offset+limit <= 10000 else None}
 

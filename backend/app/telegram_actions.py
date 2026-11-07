@@ -22,6 +22,7 @@ from app.manual_form import handle as handle_manual_form
 from app.attempt_management import handle as handle_attempt_management, apply_intent, dialog_set
 from app.attempt_capture import save_or_ask, place
 from app.catalog_capture import handle as handle_catalog
+from app.gym_capture import handle as handle_gym_place
 
 
 async def reply(session, job: Job, value: str, keyboard=None, suffix="", document=None, access_request_id=None, monospace_tables=False):
@@ -78,6 +79,8 @@ async def complete(session, job: Job, intent: Intent | None = None, tokens: int 
     elif user.status != "active":
         await reply(session, job, "Нужен доступ владельца. Подайте заявку через /start.", [[button("Запросить доступ", "access:request")]])
     elif await handle_reflection(session, user, job, reply):
+        pass
+    elif await handle_gym_place(session, user, job, reply):
         pass
     elif await handle_catalog(session, user, job, reply):
         pass
@@ -143,7 +146,11 @@ async def complete(session, job: Job, intent: Intent | None = None, tokens: int 
                     await dialog_set(session, user.id, "training_selected", {"form": "attempt_manage",
                         "training_id": training.id, "version": training.version, "ids": []})
                 location = await place(session, training)
-                heading = f"🧗 Текущая тренировка · {training.local_date:%d.%m.%Y}\nРегион: " + (location["region"] or "Не указан") + "\nСектор: " + (location["sector"] or "Не указан")
+                heading = f"🧗 Текущая тренировка · {training.local_date:%d.%m.%Y}"
+                if training.environment == "indoor":
+                    heading += "\nСкалодром: " + (location["region"] or "Не указан")
+                else:
+                    heading += "\nРегион: " + (location["region"] or "Не указан") + "\nСектор: " + (location["sector"] or "Не указан")
                 records = sorted(training.attempts, key=lambda x: x.sequence)
                 keyboard = [[button(f"✏️ №{x.sequence} · {x.route_snapshot.get('name') or 'Трасса'}"[:80], "am:pick:"+x.id)] for x in records[:15]]
                 if len(records) > 15:
@@ -173,17 +180,14 @@ async def complete(session, job: Job, intent: Intent | None = None, tokens: int 
                 [button("← Выбор места", "training:start")]])
         else:
             mode = command.rsplit(":",1)[1]
-            if mode not in ("outdoor","rope","bouldering","mixed"):
+            if mode != "outdoor":
                 raise HTTPException(422,"Unknown training mode")
-            indoor = mode != "outdoor"
             await execute_tool(session, "start_climbing_training", {**identity, "startedAt": now().isoformat(),
-                "environment":"indoor" if indoor else "outdoor", "discipline":mode if indoor else "rope"}, job.id)
+                "environment":"outdoor", "discipline":"rope"}, job.id)
             await reply(session, job, "🧗 Тренировка начата!", reply_menu(True, admin=user.role == "admin"))
             await reply(session, job,
-                ("Отправьте категорию и результат: «6b, флэш, верхняя». Название, цвет, зона и описание необязательны. "
-                 "Для боулдеринга страховку указывать не нужно. После записи доступны «Ещё попытка» и «Другая трасса»." if indoor else
-                 "Отправьте текст или голосовое: «Гейкбаири, Кебап, Engesh 6a, нижняя страховка».\n"
-                 "Нужны район, сектор, трасса, категория и страховка. Недостающие данные бот уточнит."),
+                "Отправьте текст или голосовое: «Гейкбаири, Кебап, Engesh 6a, нижняя страховка».\n"
+                "Нужны район, сектор, трасса, категория и страховка. Недостающие данные бот уточнит.",
                 [[button("📖 Как записать пролаз", "attempt:help")]], suffix=":help")
     elif command in ("training:finish", "training:finish:cancel", "/finish"):
         pending = list((await session.scalars(select(Job).where(Job.user_id == user.id, Job.id != job.id,

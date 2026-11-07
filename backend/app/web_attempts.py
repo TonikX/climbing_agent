@@ -31,6 +31,8 @@ async def save(session, uid, command):
         raise HTTPException(404, "Catalogue item not found")
     for item in (area, section, route):
         await _visible(session, item)
+    if indoor and area and area.type != "gym":
+        raise HTTPException(422, "Выберите скалодром")
     if route and (not section or route.section_id != section.id):
         raise HTTPException(422, "Route belongs to another sector")
     if section and (not area or section.location_id != area.id):
@@ -43,13 +45,13 @@ async def save(session, uid, command):
         facts["location_id"] = area.id
     if section:
         facts["section_id"] = section.id
-    if facts.get("region") and facts.get("sector"):
+    if not indoor and facts.get("region") and facts.get("sector"):
         await private_hierarchy(session, uid, facts, training)
         area = await session.get(Location, facts["location_id"])
         section = await session.get(Section, facts["section_id"])
     elif indoor and facts.get("region") and not area:
         from app.tool_service import _area
-        area = await _area(session, {"name":facts["region"], "type":"gym"})
+        area = await _area(session, {"name":facts["region"].strip(), "type":"gym"}) if facts["region"].strip() else None
     if not area and training and not command.region:
         area = await session.get(Location, training.primary_location_id) if training.primary_location_id else None
     if training is None:

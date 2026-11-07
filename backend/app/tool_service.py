@@ -124,11 +124,10 @@ async def _area(session: AsyncSession, raw: dict[str, Any] | None) -> Location |
     item = item or await _by_ref(session, "location", raw.get("externalRefs"))
     if not item and raw.get("name"):
         from app.catalog_search import search
-        matches = [x for x in (await search(session, session.info.get("user_id"), "locations", str(raw["name"])))['items'] if x['match']=='exact']
+        matches = [x for x in (await search(session, session.info.get("user_id"), "locations", str(raw["name"]),
+            location_type=raw.get("type")))['items'] if x['match']=='exact']
         if raw.get("country"):
             matches = [x for x in matches if _norm(x['country']) == _norm(raw['country'])]
-        if raw.get("type"):
-            matches = [x for x in matches if x['type'] == raw['type']]
         if len(matches) > 1:
             raise _bad("Several areas match; select an area ID", 409)
         item = await session.get(Location, matches[0]['id']) if matches else None
@@ -382,6 +381,8 @@ async def _start(session: AsyncSession, p: dict[str, Any]) -> dict[str, Any]:
     if current:
         raise _bad("Finish the current training before starting another", 409)
     area = await _area(session, p.get("area"))
+    if p.get("environment") == "indoor" and (not area or area.type != "gym"):
+        raise _bad("Выберите скалодром или введите его название")
     section = await _section(session, area, p.get("sector"))
     item = TrainingSession(user_id=user.id, status="active", local_date=_date(p["date"]) if p.get("date") else _today(user),
                            started_at=_dt(p.get("startedAt")), timezone=user.timezone,

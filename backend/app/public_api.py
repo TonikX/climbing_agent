@@ -155,6 +155,8 @@ class CatalogSearchItem(BaseModel):
     parent_id: str | None
     location: str
     country: str | None
+    city: str | None = None
+    region: str | None = None
     type: str | None
     visibility: str | None
     match: Literal["exact", "similar"]
@@ -169,9 +171,10 @@ class CatalogSearchPage(BaseModel):
 @router.get("/catalog-search/{kind}", response_model=CatalogSearchPage)
 async def catalog_search_endpoint(kind: Literal["locations", "sections", "routes"], session: Session, uid: UserId,
     q: str = Query("", max_length=200), parent_id: str | None = None,
-    offset: int = Query(0, ge=0, le=10000), limit: int = Query(20, ge=1, le=100)):
+    offset: int = Query(0, ge=0, le=10000), limit: int = Query(20, ge=1, le=100),
+    location_type: Literal["gym", "outdoor"] | None = None):
     from app.catalog_search import search
-    return await search(session, uid, kind, q, parent_id, offset, limit)
+    return await search(session, uid, kind, q, parent_id, offset, limit, location_type=location_type)
 
 
 class AliasWrite(BaseModel):

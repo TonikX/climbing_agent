@@ -11,6 +11,9 @@ export type Entry = {
   parent_id?: string | null;
   location?: string;
   section?: string | null;
+  city?: string | null;
+  region?: string | null;
+  country?: string | null;
 };
 type Kind = "locations" | "sections" | "routes";
 const empty: Entry = { name: "" };
@@ -37,6 +40,7 @@ export function CatalogField({
   parent,
   onChange,
   demo,
+  locationType,
   required = true,
 }: {
   title: string;
@@ -45,6 +49,7 @@ export function CatalogField({
   parent?: string;
   onChange: (v: Entry) => void;
   demo: boolean;
+  locationType?: "gym" | "outdoor";
   required?: boolean;
 }) {
   const id = useId();
@@ -57,7 +62,7 @@ export function CatalogField({
   useEffect(() => {
     setOffset(0);
     setItems([]);
-  }, [value.name, parent]);
+  }, [value.name, parent, locationType]);
   useEffect(() => {
     if (!open || value.id || demo) return;
     const ac = new AbortController();
@@ -65,6 +70,7 @@ export function CatalogField({
       setLoading(true);
       setError("");
       const q = new URLSearchParams({ q: value.name, offset: String(offset) });
+      if (locationType) q.set("location_type", locationType);
       // Typed route names search the full catalogue; browse stays in the sector.
       if (parent && (kind !== "routes" || !value.name.trim()))
         q.set("parent_id", parent);
@@ -87,7 +93,7 @@ export function CatalogField({
       clearTimeout(timer);
       ac.abort();
     };
-  }, [kind, value.name, value.id, parent, open, offset, demo]);
+  }, [kind, value.name, value.id, parent, open, offset, demo, locationType]);
   return (
     <div
       className="capture-catalog"
@@ -143,7 +149,7 @@ export function CatalogField({
                 {v.grade ? ` · ${v.grade}` : ""}
               </strong>
               <small>
-                {[v.location, v.section].filter(Boolean).join(" · ")}
+                {(kind === "locations" ? [...new Set([v.city, v.region, v.country])] : [v.location, v.section]).filter(Boolean).join(" · ")}
               </small>
             </button>
           ))}
@@ -172,6 +178,11 @@ export function CatalogField({
           ? "Выбрано из БД"
           : "Новое название сохранится в личном каталоге"}
       </small>
+      {kind === "locations" && locationType === "gym" && (
+        <small>
+          Данные каталога: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a> · <a href="/api/v1/catalog-data/osm-gyms" target="_blank" rel="noreferrer">Выгрузка</a>.
+        </small>
+      )}
     </div>
   );
 }
@@ -305,6 +316,10 @@ export function AttemptForm({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (pending.current) return;
+    if (indoor && !training && !area.name.trim()) {
+      setError("Выберите скалодром или введите его название.");
+      return;
+    }
     if (cleanStyle && (nonclean || clean === "false")) {
       setError(
         "Onsight, Flash и Red Point требуют чистого пролаза без срывов и зависаний.",
@@ -562,7 +577,12 @@ export function AttemptForm({
                       <select
                         className="form-select"
                         value={environment}
-                        onChange={(e) => setEnvironment(e.target.value)}
+                        onChange={(e) => {
+                          setEnvironment(e.target.value);
+                          setArea(empty);
+                          setSector(empty);
+                          setRoute(empty);
+                        }}
                       >
                         <option value="outdoor">Скалы</option>
                         <option value="indoor">Скалодром</option>
@@ -588,7 +608,7 @@ export function AttemptForm({
             </div>
             {indoor && (
               <p>
-                Название и номер не обязательны. Каждая новая запись — другая
+                Название и номер трассы не обязательны. Каждая новая запись — другая
                 трасса. Для повторной попытки используйте «Ещё попытка».
               </p>
             )}
@@ -604,8 +624,9 @@ export function AttemptForm({
                 <>
                   <CatalogField
                     title={indoor ? "Скалодром" : "Район"}
-                    required={!indoor && !continuing}
+                    required={!indoor || !training}
                     kind="locations"
+                    locationType={indoor ? "gym" : "outdoor"}
                     value={area}
                     demo={demo}
                     onChange={(v) => {
@@ -619,6 +640,7 @@ export function AttemptForm({
                     title={indoor ? "Зона / зал" : "Сектор"}
                     required={!indoor && !continuing}
                     kind="sections"
+                    locationType={indoor ? "gym" : "outdoor"}
                     value={sector}
                     parent={area.id}
                     demo={demo}
@@ -632,6 +654,7 @@ export function AttemptForm({
                     title="Название трассы"
                     required={!indoor && !continuing}
                     kind="routes"
+                    locationType={indoor ? "gym" : "outdoor"}
                     value={route}
                     parent={sector.id}
                     demo={demo}

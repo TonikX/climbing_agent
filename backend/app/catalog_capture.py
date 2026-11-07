@@ -170,8 +170,9 @@ async def handle(session, user, job, reply):
         return True
     if command == "training:location":
         current = await place(session, training)
-        await reply(session, job, "📍 Место текущей тренировки\n"
-            f"Регион: {current['region'] or 'Не указан'}\nСектор: {current['sector'] or 'Не указан'}",
+        label = (f"Скалодром: {current['region'] or 'Не указан'}" if training.environment == "indoor" else
+                 f"Регион: {current['region'] or 'Не указан'}\nСектор: {current['sector'] or 'Не указан'}")
+        await reply(session, job, "📍 Место текущей тренировки\n" + label,
             [[button("✏️ Изменить место" if current["region"] else "📍 Указать место", "training:location:change")],
              [button("← Текущая тренировка", "training:details:current")]])
         return True
@@ -257,12 +258,14 @@ async def private_hierarchy(session, uid, facts, training):
     if needs_private and (not area or area.visibility == "public"):
         source_section = await session.get(Section, facts["section_id"]) if facts.get("section_id") else None
         country = area.country if area else None
+        location_type = area.type if area else facts.get("location_type", "outdoor")
         private = await session.scalar(select(Location).where(Location.owner_id == uid, Location.visibility == "private",
+            Location.type == location_type,
             func.catalog_normalize(Location.name) == func.catalog_normalize(facts["region"]),
             func.coalesce(Location.country, "") == (country or "")))
         if not private:
             private = Location(owner_id=uid, visibility="private", name=facts["region"], country=country,
-                region=area.region if area else None, type=area.type if area else facts.get("location_type", "outdoor"))
+                region=area.region if area else None, type=location_type)
             session.add(private)
             await session.flush()
         area = private

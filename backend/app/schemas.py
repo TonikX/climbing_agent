@@ -56,6 +56,7 @@ class TrainingCreate(BaseModel):
     discipline: Literal["rope", "bouldering", "mixed"] = "mixed"
     notes: str | None = None
     location_id: str | None = None
+    gym_name: str | None = Field(default=None, max_length=200)
     section_id: str | None = None
     gear_ids: list[str] = Field(default_factory=list, max_length=50)
 

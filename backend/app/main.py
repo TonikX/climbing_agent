@@ -14,7 +14,7 @@ from app.schemas import (
 from app.tool_service import execute_tool, _get_trainings, _gear_dict
 from app.security import current_auth_session, current_user_id, require_internal_key
 from app.auth import telegram_login, user_payload
-from app.models import AuthSession, ExternalRef, Gear, TrainingSession, User
+from app.models import AuthSession, ExternalRef, Gear, Location, TrainingSession, User
 from app.service import (
     append_attempt, finish_training, list_trainings, start_training, resume_training,
 )
@@ -39,6 +39,21 @@ ControlSession = Annotated[AsyncSession, Depends(get_control_session, scope="fun
 @app.get("/health", tags=["system"])
 async def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/api/v1/catalog-data/osm-gyms", tags=["catalogue"])
+async def osm_gyms_open_data(session: Session, response: Response):
+    """Redistributable OSM catalogue subset; never includes personal gyms."""
+    rows = await session.execute(select(
+        Location.name, Location.country, Location.region, Location.city,
+        Location.latitude, Location.longitude, ExternalRef.url,
+    ).join(ExternalRef, ExternalRef.location_id == Location.id).where(
+        ExternalRef.system == "openstreetmap", ExternalRef.entity_type == "location",
+        Location.type == "gym", Location.visibility == "public", Location.owner_id.is_(None),
+    ).order_by(Location.country, Location.name, ExternalRef.external_id))
+    response.headers["Cache-Control"] = "public, max-age=300"
+    return {"attribution": "© OpenStreetMap contributors", "license": "ODbL-1.0",
+            "source": "https://www.openstreetmap.org/copyright", "items": [dict(row._mapping) for row in rows]}
 
 
 @app.get("/ready", tags=["system"])
@@ -147,10 +162,14 @@ async def delete_profile(session: ControlSession, user_id: CurrentUser, confirma
 async def start_training_endpoint(command: TrainingCreate, session: Session, user_id: CurrentUser,
                                   idempotency_key: RequestKey = None) -> dict:
     async def action():
+        from app.training_places import enrich_trainings
         result = await start_training(session, user_id, command)
-        return TrainingResponse.model_validate(result).model_dump(mode="json")
-    return await run_mutation(session, user_id, "rest:start", idempotency_key,
-                              command.model_dump(mode="json"), action, 201)
+        return {**TrainingResponse.model_validate(result).model_dump(mode="json"),
+                **(await enrich_trainings(session, [result]))[result.id]}
+    payload = command.model_dump(mode="json")
+    if command.gym_name is None:
+        payload.pop("gym_name")
+    return await run_mutation(session, user_id, "rest:start", idempotency_key, payload, action, 201)
 
 
 @app.get("/api/v1/trainings", response_model=TrainingPage)

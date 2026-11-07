@@ -40,6 +40,8 @@ async def start_training(session: AsyncSession, user_id: str, command: TrainingC
     )
     if active:
         raise HTTPException(409, "Finish the current training before starting another")
+    if command.gym_name is not None and (command.environment != "indoor" or command.location_id or command.section_id):
+        raise HTTPException(422, "Укажите одно место тренировки на скалодроме")
     location = await session.get(Location, command.location_id) if command.location_id else None
     section = await session.get(Section, command.section_id) if command.section_id else None
     if command.location_id and not location or command.section_id and not section:
@@ -50,6 +52,12 @@ async def start_training(session: AsyncSession, user_id: str, command: TrainingC
         if location and section.location_id != location.id:
             raise HTTPException(422, "Section belongs to another location")
         location = location or await session.get(Location, section.location_id)
+    if command.environment == "indoor":
+        if command.gym_name and command.gym_name.strip():
+            from app.tool_service import _area
+            location = await _area(session, {"name": command.gym_name.strip(), "type": "gym"})
+        if not location or location.type != "gym":
+            raise HTTPException(422, "Выберите скалодром или введите его название")
     training = TrainingSession(
         primary_location_id=location.id if location else None,
         sections=[section] if section else [],
