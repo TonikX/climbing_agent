@@ -40,6 +40,170 @@
 .training-memories .alert button {
   margin: 0.4rem;
 }
+.training-dialog.social-post-dialog {
+  width: min(700px, calc(100% - 24px));
+  height: min(740px, calc(100dvh - 24px));
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+}
+.social-post-dialog[open] {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+.social-post-header,
+.social-post-footer,
+.social-post-caption-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.social-post-header,
+.social-post-footer {
+  padding: 0.8rem clamp(0.75rem, 4vw, 1.5rem);
+}
+.social-post-header h2 {
+  margin: 0;
+}
+.social-post-header .btn-close {
+  flex: none;
+  padding: 0.75rem;
+}
+.social-post-nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.25rem;
+  padding-inline: clamp(0.5rem, 3vw, 1.5rem);
+  border-bottom: 1px solid var(--bs-border-color);
+}
+.social-post-nav button {
+  min-height: 44px;
+  padding: 0.4rem 0.2rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--bs-secondary-color);
+  font: inherit;
+  font-size: 0.875rem;
+}
+.social-post-nav button:hover,
+.social-post-nav button[aria-current] {
+  color: var(--bs-body-color);
+  background: var(--bs-tertiary-bg);
+}
+.social-post-nav button[aria-current] {
+  border-bottom-color: currentColor;
+  font-weight: 700;
+}
+.social-post-nav button:focus-visible {
+  outline-offset: -3px;
+}
+.social-post-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1rem clamp(0.75rem, 4vw, 1.5rem);
+}
+.social-post-dialog .social-post-body label {
+  margin-top: 0;
+}
+.social-post-dialog textarea {
+  min-height: 5rem;
+  font-size: 1rem;
+}
+.social-post-footer {
+  min-height: 4.25rem;
+  border-top: 1px solid var(--bs-border-color);
+}
+.social-post-feedback,
+.social-post-ai {
+  margin-top: 0.75rem;
+}
+.social-post-photos {
+  min-width: 0;
+}
+.social-post-photos legend {
+  font-size: 1rem;
+  font-weight: 700;
+}
+.social-post-gallery {
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 0.5rem;
+}
+.social-post-dialog .social-post-gallery label {
+  position: relative;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0.35rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.65rem;
+  cursor: pointer;
+}
+.social-post-gallery label:has(input:checked) {
+  box-shadow: inset 0 0 0 1px currentColor;
+  background: var(--bs-tertiary-bg);
+}
+.social-post-gallery img {
+  margin: 0;
+}
+.social-post-position {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 99px;
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  font-weight: 700;
+}
+.social-post-order {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.social-post-order li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.55rem;
+}
+.social-post-order img {
+  width: 36px;
+  height: 36px;
+  border-radius: 0.35rem;
+  object-fit: cover;
+}
+.social-post-photo-actions {
+  display: flex;
+  gap: 0.25rem;
+  margin-left: auto;
+}
+.social-post-photo-actions .btn {
+  min-width: 36px;
+  min-height: 36px;
+}
+.social-post-destination {
+  padding: 1rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.75rem;
+}
+.social-post-destination + .social-post-destination,
+.social-post-downloads {
+  margin-top: 0.75rem;
+}
+.social-post-downloads summary {
+  cursor: pointer;
+}
+.training-story-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.65fr);
+  gap: 1rem;
+}
 .training-dialog .training-post-photo-choice {
   display: flex;
   align-items: center;
@@ -56,5 +220,19 @@
   width: min(100%, 250px);
   aspect-ratio: 9 / 16;
   object-fit: contain;
-  border-radius: .75rem;
+  border-radius: 0.75rem;
+}
+@media (max-width: 520px) {
+  .training-dialog.social-post-dialog {
+    width: calc(100% - 12px);
+    height: calc(100dvh - 12px);
+  }
+  .training-story-editor {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+  .training-story-preview {
+    margin-inline: auto;
+    width: min(100%, 160px);
+  }
 }

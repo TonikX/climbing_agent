@@ -3,21 +3,22 @@ import { ApiError, request } from "./api";
 import { renderStory, storyExcerpt, STORY_TEXT_LIMIT } from "./training-story";
 
 export function TrainingStory({
+  active,
   caption,
   photoUrl,
   trainingIds,
   demo,
   csrf,
 }: {
+  active: boolean;
   caption: string;
   photoUrl?: string;
   trainingIds: string[];
   demo: boolean;
   csrf: string;
 }) {
-  const [open, setOpen] = useState(false);
   const [draftText, setText] = useState<string>();
-  const text = draftText ?? "";
+  const text = draftText ?? storyExcerpt(caption);
   const [rendered, setRendered] = useState<{
     key: string;
     file: File;
@@ -35,7 +36,7 @@ export function TrainingStory({
   const story = rendered?.key === previewKey ? rendered : undefined;
 
   useEffect(() => {
-    if (!open) return;
+    if (!active) return;
     const abort = new AbortController();
     setRenderError("");
     const timer = window.setTimeout(() => {
@@ -55,7 +56,7 @@ export function TrainingStory({
       window.clearTimeout(timer);
       abort.abort();
     };
-  }, [open, photoUrl, previewKey, retry, text]);
+  }, [active, photoUrl, previewKey, retry, text]);
 
   useEffect(() => () => upload.current?.abort(), []);
   const deliveryId = delivery?.id;
@@ -137,20 +138,9 @@ export function TrainingStory({
     navigator.canShare?.({ files: [story.file] });
 
   return (
-    <section className="training-story mb-3" aria-label="Сторис тренировки">
-      <button
-        type="button"
-        className="btn btn-outline-primary"
-        aria-expanded={open}
-        onClick={() => {
-          if (!open && draftText === undefined) setText(storyExcerpt(caption));
-          setOpen(!open);
-        }}
-      >
-        {open ? "Свернуть сторис" : "Создать сторис"}
-      </button>
-      {open && (
-        <div className="training-story-editor mt-3">
+    <section className="training-story" aria-label="Сторис тренировки">
+      <div className="training-story-editor">
+        <div>
           <label className="d-block mb-2">
             Текст на сторис
             <textarea
@@ -173,6 +163,8 @@ export function TrainingStory({
               ? "Фон — первое выбранное фото."
               : "Выберите фото в черновике, чтобы добавить его на фон."}
           </p>
+        </div>
+        <div className="training-story-result">
           {story && (
             <img
               className="training-story-preview"
@@ -193,78 +185,75 @@ export function TrainingStory({
               </button>
             </p>
           )}
-          {story && (
-            <div className="d-flex flex-wrap gap-2 mt-3">
-              {!demo && (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={!csrf || sending || delivery?.status === "queued"}
-                  onClick={sendToTelegram}
-                >
-                  {sending ? "Отправляем…" : "В редактор сторис Telegram"}
-                </button>
-              )}
-              {canShare && (
-                <button
-                  type="button"
-                  className="btn btn-outline-primary"
-                  onClick={async () => {
-                    setSharingError("");
-                    try {
-                      await navigator.share({ files: [story.file] });
-                    } catch (error) {
-                      if (!(
-                        error instanceof DOMException &&
-                        error.name === "AbortError"
-                      ))
-                        setSharingError(
-                          "Скачайте JPG и откройте его из галереи.",
-                        );
-                    }
-                  }}
-                >
-                  Поделиться JPG
-                </button>
-              )}
-              <a
-                className="btn btn-outline-primary"
-                href={story.preview}
-                download={story.file.name}
-              >
-                Скачать сторис для Instagram
-              </a>
-            </div>
-          )}
-          {story && (
-            <p className="small mt-2 mb-0">
-              Если Instagram есть в меню «Поделиться», выберите его там. Или
-              скачайте картинку и добавьте её из галереи в новую историю.
-            </p>
-          )}
-          {delivery?.status === "queued" && (
-            <p role="status" className="mt-2">
-              Отправляем кнопку в личный чат с ботом…
-            </p>
-          )}
-          {delivery?.status === "sent" && (
-            <p role="status" className="mt-2">
-              Откройте кнопку «Открыть редактор сторис» в чате с ботом. Ссылка
-              действует 30 минут.
-            </p>
-          )}
-          {delivery && !["queued", "sent"].includes(delivery.status) && (
-            <p role="alert" className="mt-2">
-              Telegram не подтвердил доставку. Проверьте чат с ботом перед
-              повторной отправкой.
-            </p>
-          )}
-          {sharingError && (
-            <p role="alert" className="mt-2">
-              {sharingError}
-            </p>
-          )}
         </div>
+      </div>
+      {story && (
+        <div className="d-flex flex-wrap gap-2 mt-3">
+          {!demo && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={!csrf || sending || delivery?.status === "queued"}
+              onClick={sendToTelegram}
+            >
+              {sending ? "Отправляем…" : "В редактор сторис Telegram"}
+            </button>
+          )}
+          {canShare && (
+            <button
+              type="button"
+              className="btn btn-outline-primary"
+              onClick={async () => {
+                setSharingError("");
+                try {
+                  await navigator.share({ files: [story.file] });
+                } catch (error) {
+                  if (!(
+                    error instanceof DOMException && error.name === "AbortError"
+                  ))
+                    setSharingError("Скачайте JPG и откройте его из галереи.");
+                }
+              }}
+            >
+              Поделиться JPG
+            </button>
+          )}
+          <a
+            className="btn btn-outline-primary"
+            href={story.preview}
+            download={story.file.name}
+          >
+            Скачать сторис для Instagram
+          </a>
+        </div>
+      )}
+      {story && (
+        <p className="small mt-2 mb-0">
+          Если Instagram есть в меню «Поделиться», выберите его там. Или
+          скачайте картинку и добавьте её из галереи в новую историю.
+        </p>
+      )}
+      {delivery?.status === "queued" && (
+        <p role="status" className="mt-2">
+          Отправляем кнопку в личный чат с ботом…
+        </p>
+      )}
+      {delivery?.status === "sent" && (
+        <p role="status" className="mt-2">
+          Откройте кнопку «Открыть редактор сторис» в чате с ботом. Ссылка
+          действует 30 минут.
+        </p>
+      )}
+      {delivery && !["queued", "sent"].includes(delivery.status) && (
+        <p role="alert" className="mt-2">
+          Telegram не подтвердил доставку. Проверьте чат с ботом перед повторной
+          отправкой.
+        </p>
+      )}
+      {sharingError && (
+        <p role="alert" className="mt-2">
+          {sharingError}
+        </p>
       )}
     </section>
   );

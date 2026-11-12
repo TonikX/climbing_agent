@@ -134,6 +134,7 @@ test("a shared post sends reordered photos and keeps the caption until a suggest
   const click = async (name) => {
     const button = [...document.querySelectorAll("button")].find(
       (item) =>
+        !item.closest("[hidden]") &&
         (item.getAttribute("aria-label") || item.textContent.trim()) === name,
     );
     assert.ok(button, name);
@@ -160,33 +161,42 @@ test("a shared post sends reordered photos and keeps the caption until a suggest
       ),
     );
     await click("Создать пост в социальных сетях");
+    assert.ok(document.querySelector('textarea:not([readonly])').closest("section").hidden === false);
+    assert.ok(document.querySelector('[aria-label="Отправка в Telegram"]').closest("[hidden]"));
+    await click("К фотографиям");
     await React.act(async () => {
-      for (const photo of document.querySelectorAll('input[type="checkbox"]'))
+      for (const photo of document.querySelectorAll('input[type="checkbox"]:not(:disabled)'))
         photo.click();
     });
     await click("Передвинуть фото 3 выше");
     await click("Передвинуть фото 2 выше");
     await click("Убрать фото 3 из поста");
+    await click("Текст");
     const originalCaption = document.querySelector("textarea").value;
     assert.match(originalCaption, /Тренировки · 2/);
     await click("Предложить текст с AI");
     assert.deepEqual(calls[0].body, { additional_training_ids: ["training-2"] });
     assert.equal(document.querySelector("textarea").value, originalCaption);
     await click("Использовать этот текст");
-    await click("Скопировать текст");
+    await click("Отправка");
+    await click("Скопировать подпись");
     assert.deepEqual(copied, ["Вариант AI"]);
     await click("Подготовить фото для Instagram");
     await click("Поделиться фото");
     assert.deepEqual(shared, [["/photo/c", "/photo/a"]]);
+    await click("Фото");
     await click("Передвинуть фото 2 выше");
+    await click("К отправке");
     assert.ok(![...document.querySelectorAll("button")].some(
       (button) => button.textContent.trim() === "Поделиться фото",
     ));
     navigator.canShare = () => false;
     await click("Подготовить фото для Instagram");
-    assert.match(document.querySelector('[aria-label="Пост в Instagram"]').textContent, /Скачайте их из списка выше/);
+    assert.match(document.querySelector('[aria-label="Пост в Instagram"]').textContent, /Скачайте фото вручную/);
     assert.deepEqual([...document.querySelectorAll('a[download]')].map((link) => link.getAttribute("href")), ["/photo/a", "/photo/c"]);
+    await click("Фото");
     await click("Передвинуть фото 2 выше");
+    await click("Отправка");
     await click("Отправить в Telegram");
     assert.deepEqual(calls[1].body, {
       text: "Вариант AI",

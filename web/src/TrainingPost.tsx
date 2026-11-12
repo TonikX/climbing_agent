@@ -1,7 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ApiError, request, type Training } from "./api";
 import { buildTrainingPost } from "./training-post";
 import { TrainingStory } from "./TrainingStory";
+
+const POST_SECTIONS = [
+  ["text", "Текст"],
+  ["photos", "Фото"],
+  ["share", "Отправка"],
+  ["story", "Сторис"],
+] as const;
+type PostSection = (typeof POST_SECTIONS)[number][0];
 
 type PostPhoto = { id: string; image_url: string; thumbnail_url: string };
 type DeliveryStatus = {
@@ -52,12 +60,35 @@ function PostDialog({
   csrf: string;
   onClose: () => void;
 }) {
+  const id = useId();
   const modal = useRef<HTMLDialogElement>(null);
+  const scrollArea = useRef<HTMLDivElement>(null);
+  const sectionButtons = useRef<
+    Partial<Record<PostSection, HTMLButtonElement>>
+  >({});
+  const [section, setSection] = useState<PostSection>("text");
+
+  function goTo(next: PostSection) {
+    setSection(next);
+    if (scrollArea.current) scrollArea.current.scrollTop = 0;
+    sectionButtons.current[next]?.focus();
+  }
+
+  function close() {
+    modal.current?.close();
+    onClose();
+  }
+
   const textarea = useRef<HTMLTextAreaElement>(null);
   const [caption, setCaption] = useState(() => {
     if (trainings.length === 1) return buildTrainingPost(trainings[0]);
-    const ordered = [...trainings].sort((a, b) => a.local_date.localeCompare(b.local_date));
-    const text = [`🧗 Тренировки · ${ordered.length}`, ...ordered.map((training) => buildTrainingPost(training, true))].join("\n\n");
+    const ordered = [...trainings].sort((a, b) =>
+      a.local_date.localeCompare(b.local_date),
+    );
+    const text = [
+      `🧗 Тренировки · ${ordered.length}`,
+      ...ordered.map((training) => buildTrainingPost(training, true)),
+    ].join("\n\n");
     return text.length > 2000 ? text.slice(0, 1999).trimEnd() + "…" : text;
   });
   const [photos, setPhotos] = useState<PostPhoto[]>([]);
@@ -77,9 +108,10 @@ function PostDialog({
   const sendKey = useRef<{ draft: string; key: string } | null>(null);
   const sendingRef = useRef(false);
   const trainingPath = `/trainings/${encodeURIComponent(trainings[0].id)}`;
-  const scope = trainings.length > 1
-    ? { additional_training_ids: trainings.slice(1).map(({ id }) => id) }
-    : undefined;
+  const scope =
+    trainings.length > 1
+      ? { additional_training_ids: trainings.slice(1).map(({ id }) => id) }
+      : undefined;
   const selectedPhotos = selected.flatMap((id) => {
     const photo = photos.find((item) => item.id === id);
     return photo ? [photo] : [];
@@ -95,11 +127,17 @@ function PostDialog({
     const abort = new AbortController();
     setLoading(true);
     setPhotoError("");
-    Promise.all(trainings.map(({ id }) => request<{ photos: PostPhoto[] }>(
-      `/trainings/${encodeURIComponent(id)}/memories`, abort.signal,
-    )))
+    Promise.all(
+      trainings.map(({ id }) =>
+        request<{ photos: PostPhoto[] }>(
+          `/trainings/${encodeURIComponent(id)}/memories`,
+          abort.signal,
+        ),
+      ),
+    )
       .then((results) => {
-        if (!abort.signal.aborted) setPhotos(results.flatMap(({ photos }) => photos));
+        if (!abort.signal.aborted)
+          setPhotos(results.flatMap(({ photos }) => photos));
       })
       .catch(() => {
         if (!abort.signal.aborted)
@@ -192,8 +230,11 @@ function PostDialog({
       await navigator.clipboard.writeText(caption);
       setNotice("Текст поста скопирован.");
     } catch {
-      textarea.current?.focus();
-      textarea.current?.select();
+      goTo("text");
+      requestAnimationFrame(() => {
+        textarea.current?.focus();
+        textarea.current?.select();
+      });
       setNotice("Текст выделен. Скопируйте его вручную.");
     }
   }
@@ -232,270 +273,378 @@ function PostDialog({
   return (
     <dialog
       ref={modal}
-      className="training-dialog memories-dialog"
-      aria-labelledby="training-post-title"
+      className="training-dialog social-post-dialog"
+      aria-labelledby={id + "-title"}
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        close();
       }}
     >
-      <h2 id="training-post-title">{trainings.length > 1 ? "Черновик общего поста" : "Черновик поста"}</h2>
-      <p>Отредактируйте текст и выберите фото для публикации.</p>
-      <label>
-        Текст поста
-        <textarea
-          ref={textarea}
-          className="form-control"
-          rows={10}
-          maxLength={2000}
-          value={caption}
-          onChange={(event) => {
-            setCaption(event.target.value);
-            setNotice("");
-          }}
+      <header className="social-post-header">
+        <h2 id={id + "-title"}>
+          {trainings.length > 1 ? "Черновик общего поста" : "Черновик поста"}
+        </h2>
+        <button
+          type="button"
+          className="btn-close"
+          aria-label="Закрыть"
+          onClick={close}
         />
-      </label>
-      <fieldset className="memory-upload">
-        <legend>Фотографии к посту</legend>
-        {loading && <p role="status">Загружаем галерею…</p>}
-        {photoError && (
-          <p role="alert">
-            {photoError}{" "}
-            <button
-              type="button"
-              className="btn btn-link"
-              onClick={() => setRetry((value) => value + 1)}
-            >
-              Повторить
-            </button>
-          </p>
-        )}
-        {!loading && !photoError && !photos.length && (
-          <p>В тренировке пока нет фотографий.</p>
-        )}
-        <div className="memory-gallery">
-          {photos.map((photo, index) => {
-            const position = selected.indexOf(photo.id) + 1;
-            return (
-              <label key={photo.id}>
-                <img loading="lazy" src={photo.thumbnail_url} alt="" />
-                <span className="training-post-photo-choice">
-                  <input
-                    type="checkbox"
-                    className="form-check-input me-2"
-                    checked={position > 0}
-                    disabled={!position && selected.length >= 20}
-                    onChange={(event) => {
-                      const checked = event.target.checked;
-                      setSelected((ids) =>
-                        checked
-                          ? [...ids, photo.id]
-                          : ids.filter((id) => id !== photo.id),
-                      );
-                    }}
-                  />
-                  Фото {index + 1}
-                  {position > 0 && ` · в посте №${position}`}
-                </span>
-              </label>
-            );
-          })}
-        </div>
-        {selected.length > 0 && (
-          <ol
-            className="list-group list-group-numbered mt-3"
-            aria-label="Порядок фотографий"
-          >
-            {selectedPhotos.map((photo, index) => (
-              <li key={photo.id} className="list-group-item">
-                <a
-                  href={photo.image_url}
-                  download={`training-photo-${index + 1}.jpg`}
-                >
-                  Фото {photos.indexOf(photo) + 1} · скачать
-                </a>
-                <div className="d-flex flex-wrap gap-2 mt-2">
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary btn-sm"
-                    disabled={index === 0}
-                    aria-label={`Передвинуть фото ${index + 1} выше`}
-                    onClick={() => movePhoto(index, -1)}
-                  >
-                    ↑ Выше
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary btn-sm"
-                    disabled={index === selected.length - 1}
-                    aria-label={`Передвинуть фото ${index + 1} ниже`}
-                    onClick={() => movePhoto(index, 1)}
-                  >
-                    ↓ Ниже
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary btn-sm"
-                    aria-label={`Убрать фото ${index + 1} из поста`}
-                    onClick={() =>
-                      setSelected((ids) =>
-                        ids.filter((photoId) => photoId !== photo.id),
-                      )
-                    }
-                  >
-                    Убрать
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ol>
-        )}
-      </fieldset>
-      {!demo && (
-        <section className="mb-3" aria-label="Текст с AI">
-          <p>
-            DeepSeek подготовит текст по сохранённому комментарию и данным тренировки.
-          </p>
+      </header>
+      <nav className="social-post-nav" aria-label="Разделы черновика">
+        {POST_SECTIONS.map(([name, label]) => (
           <button
             type="button"
-            className="btn btn-outline-primary"
-            disabled={generating || !csrf}
-            onClick={suggest}
+            key={name}
+            ref={(button) => {
+              if (button) sectionButtons.current[name] = button;
+              else delete sectionButtons.current[name];
+            }}
+            aria-current={section === name ? "step" : undefined}
+            aria-controls={id + "-" + name}
+            onClick={() => goTo(name)}
           >
-            {generating ? "Готовим вариант…" : "Предложить текст с AI"}
+            {label}
           </button>
-          {generationError && (
-            <p className="mt-2" role="alert">
-              {generationError}
+        ))}
+      </nav>
+      <div className="social-post-body" ref={scrollArea}>
+        <section id={id + "-text"} hidden={section !== "text"}>
+          <label>
+            Текст поста
+            <textarea
+              ref={textarea}
+              className="form-control"
+              rows={7}
+              maxLength={2000}
+              value={caption}
+              onChange={(event) => {
+                setCaption(event.target.value);
+                setNotice("");
+              }}
+            />
+          </label>
+          <div className="social-post-caption-tools">
+            <button
+              type="button"
+              className="btn btn-outline-primary btn-sm"
+              onClick={copy}
+              disabled={!caption.trim()}
+            >
+              Скопировать текст
+            </button>
+            <span className="small text-body-secondary">
+              {caption.length} / 2000
+            </span>
+          </div>
+          {notice && (
+            <p className="social-post-feedback" role="status">
+              {notice}
             </p>
           )}
-          {suggestion && (
-            <div className="mt-3">
-              <label>
-                Вариант от AI
-                <textarea
-                  className="form-control"
-                  rows={7}
-                  value={suggestion}
-                  readOnly
-                />
-              </label>
+          {!demo && (
+            <section className="social-post-ai" aria-label="Текст с AI">
+              <button
+                type="button"
+                className="btn btn-outline-primary"
+                disabled={generating || !csrf}
+                onClick={suggest}
+              >
+                {generating ? "Готовим вариант…" : "Предложить текст с AI"}
+              </button>
+              {generationError && (
+                <p className="mt-2" role="alert">
+                  {generationError}
+                </p>
+              )}
+              {suggestion && (
+                <div className="mt-3">
+                  <label>
+                    Вариант от AI
+                    <textarea
+                      className="form-control"
+                      rows={7}
+                      value={suggestion}
+                      readOnly
+                    />
+                  </label>
+                  <div className="d-flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => {
+                        setCaption(suggestion.slice(0, 2000));
+                        setSuggestion("");
+                        setNotice("");
+                      }}
+                    >
+                      Использовать этот текст
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary"
+                      onClick={() => setSuggestion("")}
+                    >
+                      Отклонить
+                    </button>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+        </section>
+        <section id={id + "-photos"} hidden={section !== "photos"}>
+          <fieldset className="social-post-photos">
+            <legend>Фотографии к посту</legend>
+            {photos.length > 0 && (
+              <p className="text-body-secondary">
+                Нажмите на фото, чтобы добавить его. Первое выбранное фото
+                станет фоном сторис.
+              </p>
+            )}
+            {loading && <p role="status">Загружаем галерею…</p>}
+            {photoError && (
+              <p role="alert">
+                {photoError}{" "}
+                <button
+                  type="button"
+                  className="btn btn-link"
+                  onClick={() => setRetry((value) => value + 1)}
+                >
+                  Повторить
+                </button>
+              </p>
+            )}
+            {!loading && !photoError && !photos.length && (
+              <p>В тренировке пока нет фотографий.</p>
+            )}
+            <div className="memory-gallery social-post-gallery">
+              {photos.map((photo, index) => {
+                const position = selected.indexOf(photo.id) + 1;
+                return (
+                  <label key={photo.id}>
+                    <img loading="lazy" src={photo.thumbnail_url} alt="" />
+                    <span className="training-post-photo-choice">
+                      <input
+                        type="checkbox"
+                        className="form-check-input me-2"
+                        checked={position > 0}
+                        disabled={!position && selected.length >= 20}
+                        onChange={(event) => {
+                          const checked = event.target.checked;
+                          setSelected((ids) =>
+                            checked
+                              ? [...ids, photo.id]
+                              : ids.filter((id) => id !== photo.id),
+                          );
+                        }}
+                      />
+                      Фото {index + 1}
+                      {position > 0 && (
+                        <span className="social-post-position">{position}</span>
+                      )}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            {selectedPhotos.length > 0 && (
+              <h3 className="h6 mt-3">Порядок фотографий</h3>
+            )}
+            {selected.length > 0 && (
+              <ol className="social-post-order" aria-label="Порядок фотографий">
+                {selectedPhotos.map((photo, index) => (
+                  <li key={photo.id} className="list-group-item">
+                    <img loading="lazy" src={photo.thumbnail_url} alt="" />
+                    <span>Фото {photos.indexOf(photo) + 1}</span>
+                    <div className="social-post-photo-actions">
+                      <button
+                        type="button"
+                        className="btn btn-outline-secondary btn-sm"
+                        disabled={index === 0}
+                        aria-label={`Передвинуть фото ${index + 1} выше`}
+                        onClick={() => movePhoto(index, -1)}
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-outline-secondary btn-sm"
+                        disabled={index === selected.length - 1}
+                        aria-label={`Передвинуть фото ${index + 1} ниже`}
+                        onClick={() => movePhoto(index, 1)}
+                      >
+                        ↓
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-outline-secondary btn-sm"
+                        aria-label={`Убрать фото ${index + 1} из поста`}
+                        onClick={() =>
+                          setSelected((ids) =>
+                            ids.filter((photoId) => photoId !== photo.id),
+                          )
+                        }
+                      >
+                        ×
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </fieldset>
+        </section>
+        <section id={id + "-share"} hidden={section !== "share"}>
+          {!demo && (
+            <section
+              className="social-post-destination"
+              aria-label="Отправка в Telegram"
+            >
+              <h3 className="h6">Telegram</h3>
+              <p>Текст и фото придут в личный чат с ботом.</p>
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={() => {
-                  setCaption(suggestion.slice(0, 2000));
-                  setSuggestion("");
-                  setNotice("");
-                }}
+                disabled={
+                  sending ||
+                  loading ||
+                  !csrf ||
+                  !caption.trim() ||
+                  caption.length > 2000 ||
+                  delivery?.status === "queued"
+                }
+                onClick={sendToTelegram}
               >
-                Использовать этот текст
+                {sending
+                  ? "Отправляем…"
+                  : delivery?.status === "sent"
+                    ? "Отправить ещё раз в Telegram"
+                    : "Отправить в Telegram"}
               </button>
-            </div>
+              {delivery?.status === "queued" && (
+                <p role="status" className="mt-2">
+                  Пост в очереди на отправку.
+                </p>
+              )}
+              {delivery?.status === "sent" && (
+                <p role="status" className="mt-2">
+                  Пост отправлен в Telegram.
+                </p>
+              )}
+              {delivery?.status === "partial" && (
+                <p role="alert" className="mt-2">
+                  Доставлена только часть поста. Проверьте личный чат с ботом.
+                </p>
+              )}
+              {delivery?.status === "failed" && (
+                <p role="alert" className="mt-2">
+                  {delivery.error === "telegram_delivery_unconfirmed"
+                    ? "Telegram не подтвердил доставку. Проверьте личный чат перед повторной отправкой."
+                    : delivery.error === "telegram_forbidden"
+                      ? "Откройте личный чат с ботом и нажмите Start, затем повторите отправку."
+                      : "Не удалось доставить пост. Попробуйте позже."}
+                </p>
+              )}
+              {deliveryError && (
+                <p role="alert" className="mt-2">
+                  {deliveryError}
+                </p>
+              )}
+            </section>
           )}
+          <section
+            className="social-post-destination"
+            aria-label="Пост в Instagram"
+          >
+            <h3 className="h6">Пост в Instagram</h3>
+            <p>
+              Передайте фото в Instagram и вставьте подпись перед публикацией.
+            </p>
+            <button
+              type="button"
+              className="btn btn-outline-primary"
+              onClick={copy}
+              disabled={!caption.trim()}
+            >
+              Скопировать подпись
+            </button>
+            {notice && (
+              <p role="status" className="mt-2">
+                {notice}
+              </p>
+            )}
+            {!!selectedPhotos.length &&
+              typeof navigator.share === "function" &&
+              typeof navigator.canShare === "function" && (
+                <PostPhotoShare
+                  key={JSON.stringify(
+                    selectedPhotos.map(({ image_url }) => image_url),
+                  )}
+                  photos={selectedPhotos}
+                />
+              )}
+            {selectedPhotos.length > 0 ? (
+              <details className="social-post-downloads">
+                <summary>Скачать фото вручную</summary>
+                <ol className="mb-0 mt-2">
+                  {selectedPhotos.map((photo, index) => (
+                    <li key={photo.id}>
+                      <a
+                        href={photo.image_url}
+                        download={`training-photo-${index + 1}.jpg`}
+                      >
+                        Скачать фото {photos.indexOf(photo) + 1}
+                      </a>
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-link px-0 d-block mt-2"
+                onClick={() => goTo("photos")}
+              >
+                Выбрать фото
+              </button>
+            )}
+          </section>
         </section>
-      )}
-      {!demo && (
-        <section className="mb-3" aria-label="Отправка в Telegram">
-          <p>
-            Пост придёт в ваш личный чат с ботом. Фото сохранят выбранный
-            порядок.
-          </p>
+        <section id={id + "-story"} hidden={section !== "story"}>
+          <TrainingStory
+            active={section === "story"}
+            caption={caption}
+            photoUrl={selectedPhotos[0]?.image_url}
+            trainingIds={trainings.map(({ id }) => id)}
+            demo={demo}
+            csrf={csrf}
+          />
+        </section>
+      </div>
+      <div className="social-post-footer">
+        <span className="small text-body-secondary">
+          Выбрано фото: {selectedPhotos.length}
+        </span>
+        {section === "text" && (
           <button
             type="button"
             className="btn btn-primary"
-            disabled={
-              sending ||
-              loading ||
-              !csrf ||
-              !caption.trim() ||
-              caption.length > 2000 ||
-              delivery?.status === "queued"
-            }
-            onClick={sendToTelegram}
+            onClick={() => goTo("photos")}
           >
-            {sending
-              ? "Отправляем…"
-              : delivery?.status === "sent"
-                ? "Отправить ещё раз в Telegram"
-                : "Отправить в Telegram"}
+            К фотографиям
           </button>
-          {delivery?.status === "queued" && (
-            <p role="status" className="mt-2">
-              Пост в очереди на отправку.
-            </p>
-          )}
-          {delivery?.status === "sent" && (
-            <p role="status" className="mt-2">
-              Пост отправлен в Telegram.
-            </p>
-          )}
-          {delivery?.status === "partial" && (
-            <p role="alert" className="mt-2">
-              Доставлена только часть поста. Проверьте личный чат с ботом.
-            </p>
-          )}
-          {delivery?.status === "failed" && (
-            <p role="alert" className="mt-2">
-              {delivery.error === "telegram_delivery_unconfirmed"
-                ? "Telegram не подтвердил доставку. Проверьте личный чат перед повторной отправкой."
-                : delivery.error === "telegram_forbidden"
-                  ? "Откройте личный чат с ботом и нажмите Start, затем повторите отправку."
-                  : "Не удалось доставить пост. Попробуйте позже."}
-            </p>
-          )}
-          {deliveryError && (
-            <p role="alert" className="mt-2">
-              {deliveryError}
-            </p>
-          )}
-        </section>
-      )}
-      <section className="mb-3" aria-label="Пост в Instagram">
-        <h3 className="h6">Пост в Instagram</h3>
-        <p className="small">
-          Скопируйте подпись и выберите Instagram в меню «Поделиться». Если его
-          там нет, скачайте фото из списка выше и добавьте их в Instagram из
-          галереи. Вставьте подпись перед публикацией.
-        </p>
-        <button
-          type="button"
-          className="btn btn-outline-primary"
-          onClick={copy}
-          disabled={!caption.trim()}
-        >
-          Скопировать текст
-        </button>
-        {notice && (
-          <p role="status" className="mt-2">
-            {notice}
-          </p>
         )}
-        {!!selectedPhotos.length &&
-          typeof navigator.share === "function" &&
-          typeof navigator.canShare === "function" && (
-            <PostPhotoShare
-              key={JSON.stringify(
-                selectedPhotos.map(({ image_url }) => image_url),
-              )}
-              photos={selectedPhotos}
-            />
-          )}
-      </section>
-      <TrainingStory
-        caption={caption}
-        photoUrl={selectedPhotos[0]?.image_url}
-        trainingIds={trainings.map(({ id }) => id)}
-        demo={demo}
-        csrf={csrf}
-      />
-      <button
-        type="button"
-        className="btn btn-outline-secondary"
-        onClick={onClose}
-      >
-        Закрыть
-      </button>
+        {section === "photos" && (
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => goTo("share")}
+          >
+            К отправке
+          </button>
+        )}
+      </div>
     </dialog>
   );
 }
@@ -532,7 +681,7 @@ function PostPhotoShare({ photos }: { photos: PostPhoto[] }) {
       if (abort.signal.aborted) return;
       if (!navigator.canShare({ files: images })) {
         setError(
-          "Этот браузер не может передать выбранные фото. Скачайте их из списка выше.",
+          "Этот браузер не может передать выбранные фото. Скачайте фото вручную.",
         );
         return;
       }
@@ -556,7 +705,7 @@ function PostPhotoShare({ photos }: { photos: PostPhoto[] }) {
       await navigator.share({ files });
     } catch (failure) {
       if (!(failure instanceof DOMException && failure.name === "AbortError"))
-        setError("Не удалось поделиться фото. Скачайте их из списка выше.");
+        setError("Не удалось поделиться фото. Скачайте фото вручную.");
     } finally {
       setSharing(false);
     }
