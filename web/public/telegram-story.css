@@ -1,0 +1,49 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+}
+body {
+  margin: 0;
+  background: var(--tg-theme-bg-color, #17251d);
+  color: var(--tg-theme-text-color, #fff);
+}
+main {
+  max-width: 28rem;
+  margin: auto;
+  padding: 1.25rem;
+}
+h1 {
+  margin: 0 0 1rem;
+  font-size: 1.35rem;
+}
+img {
+  display: block;
+  max-width: 100%;
+  max-height: 58vh;
+  margin: 0 auto 1rem;
+  border-radius: 0.75rem;
+}
+button,
+a {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  margin: 0.75rem 0 0;
+  padding: 0.8rem;
+  border-radius: 0.6rem;
+  text-align: center;
+  font: inherit;
+}
+button {
+  border: 0;
+  cursor: pointer;
+  background: var(--tg-theme-button-color, #bde1b8);
+  color: var(--tg-theme-button-text-color, #17251d);
+}
+a {
+  border: 1px solid currentColor;
+  color: inherit;
+}
+[hidden] {
+  display: none;
+}

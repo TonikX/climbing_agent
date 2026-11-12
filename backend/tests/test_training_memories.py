@@ -200,6 +200,45 @@ class TrainingMemoriesTest(unittest.IsolatedAsyncioTestCase):
         status = await self.client.get(f"{path}/{second.json()['delivery_id']}", headers=owner)
         self.assertEqual(status.json(), {"status": "failed", "error": "telegram_delivery_unconfirmed"})
 
+    async def test_story_delivery_uses_expiring_media_and_the_owners_chat(self):
+        from urllib.parse import parse_qs, urlsplit
+        from app.public_models import Outbox
+        from app.story_media import STORY_LIFETIME
+        from time import time
+
+        owner, other = await self.login("7301"), await self.login("7302")
+        tid = await self.make_training(owner)
+        url = f"/api/v1/trainings/{tid}/telegram-stories"
+        store = MemoryStore()
+        headers = {**owner, "Idempotency-Key": "send-story"}
+        image = image_bytes(size=(1080, 1920))
+        with (
+            patch("app.story_media.web_origin", return_value="https://journal.example"),
+            patch("app.story_media.get_store", return_value=store),
+        ):
+            rejected = await self.client.post(url, headers={**other, "Idempotency-Key": "foreign"}, content=image)
+            self.assertEqual(rejected.status_code, 404)
+            invalid = await self.client.post(url, headers=headers, content=image_bytes())
+            self.assertEqual(invalid.status_code, 422)
+            created = await self.client.post(url, headers=headers, content=image)
+            self.assertEqual(created.status_code, 202, created.text)
+            replay = await self.client.post(url, headers=headers, content=image)
+            self.assertEqual(created.json(), replay.json())
+            self.assertEqual(len(store.objects), 1)
+            row = (await self.conn.execute(select(Outbox.__table__))).mappings().one()
+            self.assertEqual(row["chat_id"], "7301")
+            launch = row["payload"]["reply_markup"]["inline_keyboard"][0][0]["web_app"]["url"]
+            token = parse_qs(urlsplit(launch).query)["story"][0]
+            media = f"/api/v1/trainings/story-media/{token}"
+            available = await self.client.get(media)
+            self.assertEqual(available.status_code, 200)
+            self.assertEqual(available.headers["content-type"], "image/jpeg")
+            self.assertIn("no-store", available.headers["cache-control"])
+            tampered = media[:-1] + ("0" if media[-1] != "0" else "1")
+            self.assertEqual((await self.client.get(tampered)).status_code, 404)
+            with patch("app.story_media.time", return_value=time() + STORY_LIFETIME + 5):
+                self.assertEqual((await self.client.get(media)).status_code, 404)
+
     async def test_comment_is_versioned_and_private_even_without_s3(self):
         a, b = await self.login("7301"), await self.login("7302")
         tid = await self.make_training(a)

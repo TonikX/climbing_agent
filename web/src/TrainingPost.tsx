@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, request, type Training } from "./api";
 import { buildTrainingPost } from "./training-post";
+import { TrainingStory } from "./TrainingStory";
 
 type PostPhoto = { id: string; image_url: string; thumbnail_url: string };
 type DeliveryStatus = {
@@ -79,6 +80,10 @@ function PostDialog({
   const scope = trainings.length > 1
     ? { additional_training_ids: trainings.slice(1).map(({ id }) => id) }
     : undefined;
+  const selectedPhotos = selected.flatMap((id) => {
+    const photo = photos.find((item) => item.id === id);
+    return photo ? [photo] : [];
+  });
 
   useEffect(() => {
     modal.current?.showModal();
@@ -250,19 +255,6 @@ function PostDialog({
           }}
         />
       </label>
-      <button
-        type="button"
-        className="btn btn-primary mt-3"
-        onClick={copy}
-        disabled={!caption.trim()}
-      >
-        Скопировать текст
-      </button>
-      {notice && (
-        <p role="status" className="mt-2">
-          {notice}
-        </p>
-      )}
       <fieldset className="memory-upload">
         <legend>Фотографии к посту</legend>
         {loading && <p role="status">Загружаем галерею…</p>}
@@ -314,53 +306,48 @@ function PostDialog({
             className="list-group list-group-numbered mt-3"
             aria-label="Порядок фотографий"
           >
-            {selected.map((id, index) => {
-              const photo = photos.find((photo) => photo.id === id);
-              return (
-                photo && (
-                  <li key={id} className="list-group-item">
-                    <a
-                      href={photo.image_url}
-                      download={`training-photo-${index + 1}.jpg`}
-                    >
-                      Фото {photos.indexOf(photo) + 1} · скачать
-                    </a>
-                    <div className="d-flex flex-wrap gap-2 mt-2">
-                      <button
-                        type="button"
-                        className="btn btn-outline-secondary btn-sm"
-                        disabled={index === 0}
-                        aria-label={`Передвинуть фото ${index + 1} выше`}
-                        onClick={() => movePhoto(index, -1)}
-                      >
-                        ↑ Выше
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-outline-secondary btn-sm"
-                        disabled={index === selected.length - 1}
-                        aria-label={`Передвинуть фото ${index + 1} ниже`}
-                        onClick={() => movePhoto(index, 1)}
-                      >
-                        ↓ Ниже
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-outline-secondary btn-sm"
-                        aria-label={`Убрать фото ${index + 1} из поста`}
-                        onClick={() =>
-                          setSelected((ids) =>
-                            ids.filter((photoId) => photoId !== id),
-                          )
-                        }
-                      >
-                        Убрать
-                      </button>
-                    </div>
-                  </li>
-                )
-              );
-            })}
+            {selectedPhotos.map((photo, index) => (
+              <li key={photo.id} className="list-group-item">
+                <a
+                  href={photo.image_url}
+                  download={`training-photo-${index + 1}.jpg`}
+                >
+                  Фото {photos.indexOf(photo) + 1} · скачать
+                </a>
+                <div className="d-flex flex-wrap gap-2 mt-2">
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary btn-sm"
+                    disabled={index === 0}
+                    aria-label={`Передвинуть фото ${index + 1} выше`}
+                    onClick={() => movePhoto(index, -1)}
+                  >
+                    ↑ Выше
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary btn-sm"
+                    disabled={index === selected.length - 1}
+                    aria-label={`Передвинуть фото ${index + 1} ниже`}
+                    onClick={() => movePhoto(index, 1)}
+                  >
+                    ↓ Ниже
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary btn-sm"
+                    aria-label={`Убрать фото ${index + 1} из поста`}
+                    onClick={() =>
+                      setSelected((ids) =>
+                        ids.filter((photoId) => photoId !== photo.id),
+                      )
+                    }
+                  >
+                    Убрать
+                  </button>
+                </div>
+              </li>
+            ))}
           </ol>
         )}
       </fieldset>
@@ -464,6 +451,44 @@ function PostDialog({
           )}
         </section>
       )}
+      <section className="mb-3" aria-label="Пост в Instagram">
+        <h3 className="h6">Пост в Instagram</h3>
+        <p className="small">
+          Скопируйте подпись и выберите Instagram в меню «Поделиться». Если его
+          там нет, скачайте фото из списка выше и добавьте их в Instagram из
+          галереи. Вставьте подпись перед публикацией.
+        </p>
+        <button
+          type="button"
+          className="btn btn-outline-primary"
+          onClick={copy}
+          disabled={!caption.trim()}
+        >
+          Скопировать текст
+        </button>
+        {notice && (
+          <p role="status" className="mt-2">
+            {notice}
+          </p>
+        )}
+        {!!selectedPhotos.length &&
+          typeof navigator.share === "function" &&
+          typeof navigator.canShare === "function" && (
+            <PostPhotoShare
+              key={JSON.stringify(
+                selectedPhotos.map(({ image_url }) => image_url),
+              )}
+              photos={selectedPhotos}
+            />
+          )}
+      </section>
+      <TrainingStory
+        caption={caption}
+        photoUrl={selectedPhotos[0]?.image_url}
+        trainingIds={trainings.map(({ id }) => id)}
+        demo={demo}
+        csrf={csrf}
+      />
       <button
         type="button"
         className="btn btn-outline-secondary"
@@ -472,5 +497,90 @@ function PostDialog({
         Закрыть
       </button>
     </dialog>
+  );
+}
+
+function PostPhotoShare({ photos }: { photos: PostPhoto[] }) {
+  const [files, setFiles] = useState<File[]>();
+  const [sharing, setSharing] = useState(false);
+  const [error, setError] = useState("");
+  const preparation = useRef<AbortController | null>(null);
+  const [preparing, setPreparing] = useState(false);
+
+  useEffect(() => () => preparation.current?.abort(), []);
+
+  async function prepare() {
+    if (preparation.current) return;
+    const abort = new AbortController();
+    preparation.current = abort;
+    setPreparing(true);
+    setError("");
+    try {
+      const images: File[] = [];
+      for (const [index, photo] of photos.entries()) {
+        const response = await fetch(photo.image_url, { signal: abort.signal });
+        if (!response.ok) throw new Error("Photo unavailable");
+        const blob = await response.blob();
+        if (blob.type !== "image/jpeg" || !blob.size)
+          throw new Error("Expected JPEG");
+        images.push(
+          new File([blob], `training-photo-${index + 1}.jpg`, {
+            type: blob.type,
+          }),
+        );
+      }
+      if (abort.signal.aborted) return;
+      if (!navigator.canShare({ files: images })) {
+        setError(
+          "Этот браузер не может передать выбранные фото. Скачайте их из списка выше.",
+        );
+        return;
+      }
+      setFiles(images);
+    } catch {
+      if (!abort.signal.aborted)
+        setError(
+          "Не удалось подготовить фото. Повторите или скачайте их из списка выше.",
+        );
+    } finally {
+      preparation.current = null;
+      if (!abort.signal.aborted) setPreparing(false);
+    }
+  }
+
+  async function share() {
+    if (!files || sharing) return;
+    setSharing(true);
+    setError("");
+    try {
+      await navigator.share({ files });
+    } catch (failure) {
+      if (!(failure instanceof DOMException && failure.name === "AbortError"))
+        setError("Не удалось поделиться фото. Скачайте их из списка выше.");
+    } finally {
+      setSharing(false);
+    }
+  }
+
+  return (
+    <div className="mt-2">
+      <button
+        type="button"
+        className="btn btn-outline-primary"
+        disabled={preparing || sharing}
+        onClick={files ? share : prepare}
+      >
+        {files
+          ? "Поделиться фото"
+          : preparing
+            ? "Готовим фото…"
+            : "Подготовить фото для Instagram"}
+      </button>
+      {error && (
+        <p role="alert" className="mt-2">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }

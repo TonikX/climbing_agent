@@ -23,7 +23,9 @@ const moduleUrl = (source, jsx) =>
         module: ts.ModuleKind.ES2022,
         jsx: jsx ? ts.JsxEmit.ReactJSX : undefined,
       },
-    }).outputText,
+    }).outputText
+      .replaceAll('"react"', JSON.stringify(import.meta.resolve("react")))
+      .replaceAll('"react/jsx-runtime"', JSON.stringify(import.meta.resolve("react/jsx-runtime"))),
   ).toString("base64");
 const api = moduleUrl(
   await readFile(new URL("../src/api.ts", import.meta.url), "utf8"),
@@ -60,11 +62,21 @@ test("a shared post sends reordered photos and keeps the caption until a suggest
   const builder = moduleUrl(
     await readFile(new URL("../src/training-post.ts", import.meta.url), "utf8"),
   );
+  const storyRenderer = moduleUrl(
+    await readFile(new URL("../src/training-story.ts", import.meta.url), "utf8"),
+  );
+  const storyComponent = moduleUrl(
+    (await readFile(new URL("../src/TrainingStory.tsx", import.meta.url), "utf8"))
+      .replace('"./api"', JSON.stringify(api))
+      .replace('"./training-story"', JSON.stringify(storyRenderer)),
+    true,
+  );
   const postSource = (
     await readFile(new URL("../src/TrainingPost.tsx", import.meta.url), "utf8")
   )
     .replace('"./api"', JSON.stringify(api))
-    .replace('"./training-post"', JSON.stringify(builder));
+    .replace('"./training-post"', JSON.stringify(builder))
+    .replace('"./TrainingStory"', JSON.stringify(storyComponent));
   const postJs = ts
     .transpileModule(postSource, {
       compilerOptions: {
@@ -86,7 +98,19 @@ test("a shared post sends reordered photos and keeps the caption until a suggest
   );
   const original = globalThis.fetch;
   const calls = [];
+  const shared = [];
+  const copied = [];
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText: async (text) => copied.push(text) },
+  });
+  navigator.canShare = ({ files }) => files.length > 0;
+  navigator.share = async ({ files }) => {
+    shared.push(await Promise.all(files.map((file) => file.text())));
+  };
   globalThis.fetch = async (url, options) => {
+    if (url.startsWith("/photo/"))
+      return new Response(url, { headers: { "Content-Type": "image/jpeg" } });
     if (url.endsWith("/memories")) {
       return Response.json({
         photos: (url.includes("/training-1/") ? ["a", "b"] : ["c"]).map((id) => ({
@@ -149,6 +173,20 @@ test("a shared post sends reordered photos and keeps the caption until a suggest
     assert.deepEqual(calls[0].body, { additional_training_ids: ["training-2"] });
     assert.equal(document.querySelector("textarea").value, originalCaption);
     await click("Использовать этот текст");
+    await click("Скопировать текст");
+    assert.deepEqual(copied, ["Вариант AI"]);
+    await click("Подготовить фото для Instagram");
+    await click("Поделиться фото");
+    assert.deepEqual(shared, [["/photo/c", "/photo/a"]]);
+    await click("Передвинуть фото 2 выше");
+    assert.ok(![...document.querySelectorAll("button")].some(
+      (button) => button.textContent.trim() === "Поделиться фото",
+    ));
+    navigator.canShare = () => false;
+    await click("Подготовить фото для Instagram");
+    assert.match(document.querySelector('[aria-label="Пост в Instagram"]').textContent, /Скачайте их из списка выше/);
+    assert.deepEqual([...document.querySelectorAll('a[download]')].map((link) => link.getAttribute("href")), ["/photo/a", "/photo/c"]);
+    await click("Передвинуть фото 2 выше");
     await click("Отправить в Telegram");
     assert.deepEqual(calls[1].body, {
       text: "Вариант AI",
@@ -159,6 +197,9 @@ test("a shared post sends reordered photos and keeps the caption until a suggest
   } finally {
     await React.act(async () => root.unmount());
     globalThis.fetch = original;
+    delete navigator.canShare;
+    delete navigator.share;
+    delete navigator.clipboard;
   }
 });
 

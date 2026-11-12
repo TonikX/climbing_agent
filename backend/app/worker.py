@@ -105,7 +105,7 @@ async def run(lane: str):
                             elif photos:
                                 sent = await bot.send_photo(item["chat_id"], photo=photos[0], caption=caption)
                             else:
-                                sent = await bot.send_message(item["chat_id"], payload["text"])
+                                sent = await bot.send_message(item["chat_id"], payload["text"], reply_markup=markup)
                             result["telegram_message_id"] = sent.message_id
                         elif "callback_id" in payload:
                             await bot.answer_callback_query(payload["callback_id"])

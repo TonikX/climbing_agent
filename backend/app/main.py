@@ -28,7 +28,9 @@ app.include_router(internal_router)
 from app.web_auth import router as web_auth_router, SESSION_COOKIE, csrf_token, clear_session_cookie
 app.include_router(web_auth_router)
 from app.training_memories import router as memories_router
+from app.story_media import router as story_router
 app.include_router(memories_router)
+app.include_router(story_router)
 Session = Annotated[AsyncSession, Depends(get_session, scope="function")]
 CurrentUser = Annotated[str, Depends(current_user_id)]
 RequestKey = Annotated[str | None, Header(alias="Idempotency-Key")]

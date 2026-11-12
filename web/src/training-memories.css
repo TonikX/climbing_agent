@@ -51,3 +51,10 @@
   padding: 0;
   margin-top: 0;
 }
+.training-story-preview {
+  display: block;
+  width: min(100%, 250px);
+  aspect-ratio: 9 / 16;
+  object-fit: contain;
+  border-radius: .75rem;
+}
