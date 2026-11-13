@@ -53,7 +53,7 @@ def counts(attempts):
     return result
 
 
-async def ascents(session, user_id, *, date_from=None, date_to=None, grade=None,
+async def ascents(session, user_id, *, date_from=None, date_to=None, grade=None, member_grades=None,
                   region=None, area_id=None, style=None, group_style=None, belay=None, offset=0, limit=20, environment=None, discipline=None):
     from app.tool_service import _date, _grade_key, _historical_grade, _statistics_rows, _user
     from app.schemas import AttemptResponse
@@ -63,11 +63,18 @@ async def ascents(session, user_id, *, date_from=None, date_to=None, grade=None,
     if start and end and start > end:
         raise HTTPException(422, "date_from must not be after date_to")
     rows = await _statistics_rows(session, user_id, start, end, region=region, area_id=area_id, environment=environment)
-    selected_grade = _grade_key(grade) if grade != "Без категории" else None
-    rows = [(t, a) for t, a in rows if _historical_grade(a) == selected_grade
-            and (not discipline or (a.belay == "bouldering") == (discipline == "bouldering"))]
-    trainings = {a.id: t for t, a in rows}
-    groups = [g for g in route_groups([a for _, a in rows])
+    selected_grades = {_grade_key(value) if value != "Без категории" else None
+                       for value in (member_grades or [grade])}
+    by_grade = defaultdict(list)
+    trainings = {}
+    for training, attempt in rows:
+        actual_grade = _historical_grade(attempt)
+        if actual_grade not in selected_grades or (discipline and
+                (attempt.belay == "bouldering") != (discipline == "bouldering")):
+            continue
+        by_grade[actual_grade].append(attempt)
+        trainings[attempt.id] = training
+    groups = [g for attempts in by_grade.values() for g in route_groups(attempts)
               if (not style or bucket(g) == style)
               and (not group_style or actual_style(representative(g)) == group_style)
               and (not belay or representative(g).belay == belay)]

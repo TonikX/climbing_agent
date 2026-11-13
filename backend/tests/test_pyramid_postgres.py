@@ -18,10 +18,10 @@ class PyramidPostgresTest(unittest.IsolatedAsyncioTestCase):
         await self.conn.execute(insert(Section).values(id='sector',name='Мағара',location_id='loc',type='sector'))
         for tid,uid,day in [('ta',ua,date(2026,10,21)),('tb',ub,date(2026,10,21)),('old',ua,date(2025,1,1))]:
             await self.conn.execute(insert(TrainingSession).values(id=tid,user_id=uid,status='completed',local_date=day,timezone='Europe/Moscow',environment='outdoor'))
-        async def add(id,key,seq,clean,style,tid='ta',test=False):
+        async def add(id,key,seq,clean,style,tid='ta',test=False,grade='6а'):
             await self.conn.execute(insert(RouteAttempt).values(id=id,training_id=tid,route_session_key=key,sequence=seq,
                 clean_ascent=clean,reached_top=True,style=style,attempts=2,belay='top_rope',is_test=test,
-                route_snapshot={'name':'Engesh','grade':'6а',**({'areaId':'loc','sectorId':'sector'} if tid!='tb' else {})}))
+                route_snapshot={'name':'Engesh','grade':grade,**({'areaId':'loc','sectorId':'sector'} if tid!='tb' else {})}))
         await add('a1','project',1,False,'with_hangs')
         await add('a2','project',2,True,'redpoint')
         await add('a3','project',3,True,'flash')
@@ -57,3 +57,13 @@ class PyramidPostgresTest(unittest.IsolatedAsyncioTestCase):
         own=(await self.client.get('/api/v1/statistics/grade-ascents?'+query,headers=b)).json()
         self.assertEqual([item['trainingId'] for item in own['items']],['tb'])
         self.assertEqual((await self.client.get('/api/v1/statistics/grade-ascents?'+query+'&style=invalid',headers=a)).status_code,422)
+        await add('plus', 'project', 7, True, 'flash', grade='6A+')
+        await add('split', 'split', 8, False, 'with_hangs', grade='6A/6A+')
+        await add('other-grade', 'other-grade', 9, True, 'flash', grade='6B')
+        await add('boundary', 'boundary', 10, False, 'with_hangs', grade='6A+/6B')
+        grouped = await self.client.get('/api/v1/statistics/grade-ascents?' + query +
+            '&member_grade=6A&member_grade=6A%2B&member_grade=6A%2F6A%2B&member_grade=6A%2B%2F6B', headers=a)
+        self.assertEqual(grouped.status_code, 200, grouped.text)
+        self.assertEqual(grouped.json()['total'], 6)
+        self.assertEqual([item['route']['grade'] for item in grouped.json()['items']],
+                         ['6A+/6B', '6A/6A+', '6A+', '6A', '6A', '6A'])

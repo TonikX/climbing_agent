@@ -46,6 +46,26 @@ const day = (value: string) =>
   });
 const exits = (count: number) =>
   `${count} ${{ one: "выход", few: "выхода", many: "выходов", other: "выхода", zero: "выходов", two: "выхода" }[new Intl.PluralRules("ru").select(count)]}`;
+
+function groupedGrades(grades: Grade[]) {
+  const groups = new Map<string, Grade & { members: string[] }>();
+  for (const row of grades) {
+    const base = /^\d+[ABC]?(?=\+?(?:\/|$))/.exec(row.grade)?.[0];
+    const grade = base ?? row.grade;
+    const group = groups.get(grade) ?? {
+      grade,
+      members: [],
+      routesCount: 0,
+      completedRoutes: 0,
+    };
+    group.members.push(row.grade);
+    group.routesCount = (group.routesCount ?? 0) + (row.routesCount ?? 0);
+    group.completedRoutes =
+      (group.completedRoutes ?? 0) + (row.completedRoutes ?? 0);
+    groups.set(grade, group);
+  }
+  return [...groups.values()];
+}
 export function Pyramid({
   grades,
   filters,
@@ -61,6 +81,7 @@ export function Pyramid({
     grade: string;
     style: AscentStyle | null;
     belay?: string;
+    members?: string[];
   } | null>(null);
   const [page, setPage] = useState<GradeAscentsPage | null>(null);
   const [offset, setOffset] = useState(0);
@@ -88,6 +109,7 @@ export function Pyramid({
             selection.style,
             offset,
             selection.belay,
+            selection.members,
           ),
         )
       : gradeAscents(
@@ -97,6 +119,7 @@ export function Pyramid({
           offset,
           ac.signal,
           selection.belay,
+          selection.members,
         );
     promise
       .then((next) => {
@@ -122,10 +145,15 @@ export function Pyramid({
       setFocusDetails(false);
     }
   }, [focusDetails, selection]);
-  function choose(grade: string, style: AscentStyle | null, belay?: string) {
+  function choose(
+    grade: string,
+    style: AscentStyle | null,
+    belay?: string,
+    members?: string[],
+  ) {
     setPage(null);
     setOffset(0);
-    setSelection({ grade, style, belay });
+    setSelection({ grade, style, belay, members });
     setFocusDetails(true);
   }
   return (
@@ -170,54 +198,60 @@ export function Pyramid({
               </tr>
             </thead>
             <tbody>
-              {grades.map((g) => (
-                <tr key={g.grade}>
-                  <td>
-                    <button
-                      className="pyramid-grade btn btn-outline-primary"
-                      onClick={() => choose(g.grade, null)}
-                    >
-                      {g.grade}
-                    </button>
-                  </td>
-                  <td>{g.routesCount ?? 0}</td>
-                  <td>{g.completedRoutes ?? 0}</td>
-                  {!simple && (
-                    <>
-                      <td>
-                        <div className="pyramid-counts">
-                          {buckets.map((b) => (
-                            <button
-                              className="btn btn-outline-secondary"
-                              key={b.id}
-                              disabled={!g.styles?.[b.id]}
-                              aria-label={`${g.grade}, ${b.name}: ${g.styles?.[b.id] ?? 0}`}
-                              onClick={() => choose(g.grade, b.id)}
-                            >
-                              {b.name}: <strong>{g.styles?.[b.id] ?? 0}</strong>
-                            </button>
-                          ))}
-                        </div>
-                      </td>
-                      <td>
-                        <div className="pyramid-counts">
-                          {belays.map((b) => (
-                            <button
-                              className="btn btn-outline-secondary"
-                              key={b.id}
-                              disabled={!g.belays?.[b.id]}
-                              aria-label={`${g.grade}, страховка ${b.name}: ${g.belays?.[b.id] ?? 0}`}
-                              onClick={() => choose(g.grade, null, b.id)}
-                            >
-                              {b.name}: <strong>{g.belays?.[b.id] ?? 0}</strong>
-                            </button>
-                          ))}
-                        </div>
-                      </td>
-                    </>
-                  )}
-                </tr>
-              ))}
+              {(simple ? groupedGrades(grades) : grades).map(
+                (g: Grade & { members?: string[] }) => (
+                  <tr key={g.grade}>
+                    <td>
+                      <button
+                        className="pyramid-grade btn btn-outline-primary"
+                        onClick={() =>
+                          choose(g.grade, null, undefined, g.members)
+                        }
+                      >
+                        {g.grade}
+                      </button>
+                    </td>
+                    <td>{g.routesCount ?? 0}</td>
+                    <td>{g.completedRoutes ?? 0}</td>
+                    {!simple && (
+                      <>
+                        <td>
+                          <div className="pyramid-counts">
+                            {buckets.map((b) => (
+                              <button
+                                className="btn btn-outline-secondary"
+                                key={b.id}
+                                disabled={!g.styles?.[b.id]}
+                                aria-label={`${g.grade}, ${b.name}: ${g.styles?.[b.id] ?? 0}`}
+                                onClick={() => choose(g.grade, b.id)}
+                              >
+                                {b.name}:{" "}
+                                <strong>{g.styles?.[b.id] ?? 0}</strong>
+                              </button>
+                            ))}
+                          </div>
+                        </td>
+                        <td>
+                          <div className="pyramid-counts">
+                            {belays.map((b) => (
+                              <button
+                                className="btn btn-outline-secondary"
+                                key={b.id}
+                                disabled={!g.belays?.[b.id]}
+                                aria-label={`${g.grade}, страховка ${b.name}: ${g.belays?.[b.id] ?? 0}`}
+                                onClick={() => choose(g.grade, null, b.id)}
+                              >
+                                {b.name}:{" "}
+                                <strong>{g.belays?.[b.id] ?? 0}</strong>
+                              </button>
+                            ))}
+                          </div>
+                        </td>
+                      </>
+                    )}
+                  </tr>
+                ),
+              )}
             </tbody>
           </table>
         </div>
@@ -274,7 +308,11 @@ export function Pyramid({
           {page?.items.map((item) => (
             <article
               className="pyramid-ascent"
-              key={item.trainingId + item.routeSessionKey}
+              key={JSON.stringify([
+                item.trainingId,
+                item.routeSessionKey,
+                item.route.grade,
+              ])}
             >
               <div className="section-heading">
                 <div>

@@ -56,8 +56,10 @@ export function gradeAscents(
   offset: number,
   signal: AbortSignal,
   belay?: string,
+  grades?: string[],
 ) {
   const q = query({ ...filters, grade });
+  grades?.forEach((value) => q.append("member_grade", value));
   if (style) q.set("group_style", style);
   if (belay) q.set("belay", belay);
   q.set("offset", String(offset));

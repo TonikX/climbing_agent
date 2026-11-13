@@ -10,14 +10,14 @@ export function BelaySummary({
   return (
     <section
       className="belay-summary panel card"
-      aria-label="Трассы и пролазы по страховке"
+      aria-label="Пролазы по страховке"
     >
       <div className="section-heading">
         <div>
-          <h2>Трассы и пролазы по страховке</h2>
+          <h2>Пролазы по страховке</h2>
           <p>
-            Только с достижением конца. Повторное прохождение — ещё один пролаз.
-            Одна трасса может попасть в несколько групп страховки.
+            Считаются только прохождения до конца. Повторный пролаз той же
+            трассы учитывается отдельно.
           </p>
         </div>
       </div>
@@ -38,16 +38,14 @@ export function BelaySummary({
               (summary?.ascentsByBelay?.[key]?.total ?? 0) > 0,
           )
           .map(([key, title]) => {
-            const routes = summary?.reachedByBelay?.[key];
             const ascents = summary?.ascentsByBelay?.[key];
             return (
               <article key={key} className="belay-summary-card card">
                 <span>{title}</span>
                 <strong>
                   {ascents?.total ?? "—"}
-                  <small> пролазов</small>
+                  <small> до конца</small>
                 </strong>
-                <p>{routes?.total ?? "—"} трасс с достижением конца</p>
                 {advanced && (
                   <dl>
                     <div>
@@ -69,8 +67,8 @@ export function BelaySummary({
           })}
       </div>
       <p className="capture-hint">
-        Пролаз считается по отдельной сохранённой записи. Число попыток в
-        объединённой записи не означает столько же достижений конца.
+        Если в одной записи указано несколько попыток и отмечено достижение
+        конца, она считается одним пролазом.
       </p>
     </section>
   );

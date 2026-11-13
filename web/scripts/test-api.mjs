@@ -318,8 +318,9 @@ test("pyramid drill-down preserves filters and encodes grade/style/page", async 
   globalThis.fetch = async (url) => {
     const parsed = new URL(url, "http://localhost");
     assert.equal(parsed.pathname, "/api/v1/statistics/grade-ascents");
+    assert.deepEqual(parsed.searchParams.getAll("member_grade"), ["6B", "6B+", "6B/6B+"]);
     for (const [key, value] of Object.entries({
-      grade: "6B+",
+      grade: "6B",
       group_style: "flash",
       offset: "20",
       date_from: "2026-10-01",
@@ -342,10 +343,12 @@ test("pyramid drill-down preserves filters and encodes grade/style/page", async 
         region: "Анталья",
         areaId: "geyik",
       },
-      "6B+",
+      "6B",
       "flash",
       20,
       new AbortController().signal,
+      undefined,
+      ["6B", "6B+", "6B/6B+"],
     );
   } finally {
     globalThis.fetch = original;

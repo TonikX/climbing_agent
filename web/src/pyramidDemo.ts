@@ -51,60 +51,63 @@ export const demoBuckets: Record<string, Record<PyramidBucket, number>> = {
 };
 export function demoPyramidPage(
   grades: Grade[],
-  grade: string,
+  selectedGrade: string,
   style: import("./api").AscentStyle | null,
   offset: number,
   belay?: string,
+  members?: string[],
 ): GradeAscentsPage {
-  const values = grades.find((g) => g.grade === grade)?.pyramid;
   const items: GradeAscentsPage["items"] = [];
-  for (const [b, count] of Object.entries(values ?? {})) {
-    for (let i = 0; i < count; i++) {
-      const clean = b !== "not_clean";
-      const attempt = {
-        id: `${grade}-${b}-${i}`,
-        sequence: 1,
-        attempts: 1,
-        reached_top: clean,
-        clean_ascent: clean,
-        style:
-          b === "not_clean"
-            ? i % 2
-              ? "with_hangs"
-              : "with_falls"
-            : ["top_rope", "other_clean"].includes(b)
-              ? "unknown"
-              : b,
-        belay: b === "top_rope" ? "top_rope" : "lead",
-        falls: clean ? 0 : 1,
-        hangs: 0,
-        notes: null,
-        is_test: false,
-        route_snapshot: {
-          name: ["Crying Boy", "Engesh", "Morning Light"][i % 3],
-          grade,
-        },
-      };
-      if (
-        (style && attempt.style !== style) ||
-        (belay && attempt.belay !== belay)
-      )
-        continue;
-      items.push({
-        trainingId: "demo-training",
-        date: "2026-10-21",
-        routeSessionKey: attempt.id,
-        route: attempt.route_snapshot,
-        location: { id: "demo-area", name: "Гейкбаири", region: "Анталья" },
-        sector: { id: "demo-sector", name: "Мағара" },
-        bucket: b as PyramidBucket,
-        style: attempt.style,
-        belay: attempt.belay,
-        cleanAscent: clean,
-        reachedTop: clean,
-        attemptsCount: 1,
-        attempts: [attempt],
-      });
+  for (const grade of members ?? [selectedGrade]) {
+    const values = grades.find((g) => g.grade === grade)?.pyramid;
+    for (const [b, count] of Object.entries(values ?? {})) {
+      for (let i = 0; i < count; i++) {
+        const clean = b !== "not_clean";
+        const attempt = {
+          id: `${grade}-${b}-${i}`,
+          sequence: 1,
+          attempts: 1,
+          reached_top: clean,
+          clean_ascent: clean,
+          style:
+            b === "not_clean"
+              ? i % 2
+                ? "with_hangs"
+                : "with_falls"
+              : ["top_rope", "other_clean"].includes(b)
+                ? "unknown"
+                : b,
+          belay: b === "top_rope" ? "top_rope" : "lead",
+          falls: clean ? 0 : 1,
+          hangs: 0,
+          notes: null,
+          is_test: false,
+          route_snapshot: {
+            name: ["Crying Boy", "Engesh", "Morning Light"][i % 3],
+            grade,
+          },
+        };
+        if (
+          (style && attempt.style !== style) ||
+          (belay && attempt.belay !== belay)
+        )
+          continue;
+        items.push({
+          trainingId: "demo-training",
+          date: "2026-10-21",
+          routeSessionKey: attempt.id,
+          route: attempt.route_snapshot,
+          location: { id: "demo-area", name: "Гейкбаири", region: "Анталья" },
+          sector: { id: "demo-sector", name: "Мағара" },
+          bucket: b as PyramidBucket,
+          style: attempt.style,
+          belay: attempt.belay,
+          cleanAscent: clean,
+          reachedTop: clean,
+          attemptsCount: 1,
+          attempts: [attempt],
+        });
+      }
     }
   }
   return {

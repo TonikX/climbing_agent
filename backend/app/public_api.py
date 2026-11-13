@@ -433,6 +433,7 @@ async def current_statistics(session: Session, uid: UserId):
 @router.get("/statistics/grade-ascents", response_model=PyramidPageDTO)
 async def grade_ascents(session: Session, uid: UserId,
         grade: str = Query(min_length=1, max_length=30),
+        member_grade: list[Annotated[str, Query(min_length=1, max_length=30)]] | None = Query(default=None),
         style: Literal["onsight", "flash", "redpoint", "top_rope", "other_clean", "not_clean"] | None = None,
         group_style: Literal["onsight", "flash", "redpoint", "with_falls", "with_hangs", "not_reached", "unknown"] | None = None,
         belay: Literal["lead", "top_rope", "auto_belay", "bouldering", "unknown"] | None = None,
@@ -443,7 +444,7 @@ async def grade_ascents(session: Session, uid: UserId,
         discipline: Literal["rope", "bouldering"] | None = None,
         offset: int = Query(default=0, ge=0), limit: int = Query(default=20, ge=1, le=100)):
     from app.statistics_pyramid import ascents
-    return await ascents(session, uid, date_from=date_from, date_to=date_to, grade=grade,
+    return await ascents(session, uid, date_from=date_from, date_to=date_to, grade=grade, member_grades=member_grade,
         region=region, area_id=area_id, style=style, group_style=group_style, belay=belay, offset=offset, limit=limit, environment=environment, discipline=discipline)
 
 
