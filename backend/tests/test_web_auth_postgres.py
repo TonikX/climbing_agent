@@ -1,6 +1,7 @@
 """Browser login and revocation using disposable, rolled-back PostgreSQL schemas."""
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
+from urllib.parse import parse_qs, urlsplit
 import unittest
 from unittest.mock import AsyncMock, patch
 
@@ -15,13 +16,57 @@ from app.web_auth import LOGIN_COOKIE, SESSION_COOKIE, csrf_token
 from tests.test_auth_postgres import AuthPostgresTest
 
 CONFIG = SimpleNamespace(web_origin="https://journal.test", telegram_oidc_client_id="123456",
-                         telegram_oidc_client_secret=SecretStr("test-client-secret"))
+                         telegram_oidc_client_secret=SecretStr("test-client-secret"), vk_id_client_id="123")
 
 
 class WebAuthPostgresTest(unittest.IsolatedAsyncioTestCase):
     asyncSetUp = AuthPostgresTest.asyncSetUp
     asyncTearDown = AuthPostgresTest.asyncTearDown
     login = AuthPostgresTest.login
+
+    async def test_vk_link_opens_same_journal_and_rejects_another_owner(self):
+        await self.browser()
+        await self.login("42")
+        state, _ = await self.handshake()
+        await self.client.get("/api/v1/auth/telegram/callback", params={"state": state, "code": "code"})
+        original = (await self.client.get("/api/v1/auth/session")).json()
+        headers = {"Origin": "https://journal.test", "X-CSRF-Token": original["csrfToken"]}
+        patch("app.vk_auth.get_settings", return_value=CONFIG).start()
+        exchange = patch("app.vk_auth.exchange_identity", AsyncMock(return_value="987")).start()
+        self.assertEqual((await self.client.post("/api/v1/auth/vk/link")).status_code, 403)
+
+        async def link_state(headers):
+            started = await self.client.post("/api/v1/auth/vk/link", headers=headers)
+            self.assertEqual(started.status_code, 200, started.text)
+            query = parse_qs(urlsplit(started.json()["url"]).query)
+            self.assertEqual(query["code_challenge_method"], ["S256"])
+            return {"state": query["state"][0], "code": "code", "device_id": "device"}
+
+        params = await link_state(headers)
+        linked = await self.client.get("/api/v1/auth/vk/callback", params=params)
+        self.assertEqual(linked.headers["location"], "https://journal.test/?page=profile")
+        self.assertTrue((await self.client.get("/api/v1/auth/vk/link")).json()["linked"])
+        replay = await self.client.get("/api/v1/auth/vk/callback", params=params)
+        self.assertIn("expired", replay.headers["location"])
+        self.assertEqual(exchange.await_count, 1)
+
+        self.client.cookies.clear()
+        started = await self.client.get("/api/v1/auth/vk/start")
+        params["state"] = parse_qs(urlsplit(started.headers["location"]).query)["state"][0]
+        signed_in = await self.client.get("/api/v1/auth/vk/callback", params=params)
+        self.assertEqual(signed_in.headers["location"], "https://journal.test/")
+        self.assertEqual((await self.client.get("/api/v1/auth/session")).json()["user"]["id"], original["user"]["id"])
+
+        self.client.cookies.clear()
+        await self.login("43")
+        state, telegram = await self.handshake()
+        telegram.parse_id_token.return_value = {"id": 43}
+        await self.client.get("/api/v1/auth/telegram/callback", params={"state": state, "code": "code"})
+        second = (await self.client.get("/api/v1/auth/session")).json()
+        params = await link_state({**headers, "X-CSRF-Token": second["csrfToken"]})
+        conflict = await self.client.get("/api/v1/auth/vk/callback", params=params)
+        self.assertIn("vk_conflict", conflict.headers["location"])
+        self.assertFalse((await self.client.get("/api/v1/auth/vk/link")).json()["linked"])
 
     async def browser(self):
         await self.client.aclose()

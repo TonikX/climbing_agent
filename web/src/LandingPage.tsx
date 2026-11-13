@@ -12,10 +12,12 @@ const tripPhotos = [
 
 export function LandingPage({
   loginEnabled,
+  vkLoginEnabled,
   notice,
   onRetry,
 }: {
   loginEnabled: boolean;
+  vkLoginEnabled: boolean;
   notice?: string;
   onRetry?: () => void;
 }) {
@@ -27,7 +29,8 @@ export function LandingPage({
         </a>
         <div className="landing-actions">
           <ThemeToggle />
-          {loginEnabled && <a href="/api/v1/auth/telegram/start">Войти</a>}
+          {loginEnabled && <a href="/api/v1/auth/telegram/start">{vkLoginEnabled ? "Войти через Telegram" : "Войти"}</a>}
+          {vkLoginEnabled && <a href="/api/v1/auth/vk/start">Войти через VK ID</a>}
         </div>
       </header>
       <main className="landing-wrap">

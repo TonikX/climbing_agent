@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     web_origin: str = ""
     telegram_oidc_client_id: str = ""
     telegram_oidc_client_secret: SecretStr = SecretStr("")
+    vk_id_client_id: str = ""
     s3_enabled: bool = False
     s3_endpoint_url: str = ""
     s3_region: str = "ru-central-1"

@@ -54,6 +54,7 @@ import { ThemeToggle } from "./ThemeToggle";
 import "./themes.css";
 import "./concept-design.css";
 import { LandingPage } from "./LandingPage";
+import { VkAccountLink } from "./VkAccountLink";
 type Page = "overview" | "trainings" | "profile";
 const navigation = [
   { id: "overview", label: "Обзор", icon: LayoutDashboard },
@@ -137,12 +138,16 @@ function App() {
   const [user, setUser] = useState<User | null>(null);
   const [csrf, setCsrf] = useState("");
   const [loginEnabled, setLoginEnabled] = useState(false);
+  const [vkLoginEnabled, setVkLoginEnabled] = useState(false);
   const [authError] = useState(params.get("auth_error"));
   const authMessages: Record<string, string> = {
     expired: "Время входа истекло. Попробуйте ещё раз.",
     failed: "Telegram не подтвердил вход. Попробуйте ещё раз.",
     cancelled: "Вход отменён.",
     approval: "Сначала запросите доступ через бота и дождитесь подтверждения.",
+    vk_failed: "VK ID не подтвердил вход. Попробуйте ещё раз.",
+    vk_conflict: "Этот VK ID уже связан с журналом или в профиле привязан другой аккаунт.",
+    vk_unlinked: "Этот VK ID ещё не привязан. Войдите через Telegram и привяжите VK ID в профиле.",
   };
   const [data, setData] = useState<{
     summary: Summary;
@@ -163,9 +168,16 @@ function App() {
   useEffect(() => {
     if (isDemo) return;
     const ac = new AbortController();
-    request<{ telegramLoginEnabled: boolean }>("/auth/config", ac.signal)
-      .then((c) => setLoginEnabled(c.telegramLoginEnabled))
-      .catch(() => setLoginEnabled(false));
+    request<{ telegramLoginEnabled: boolean; vkLoginEnabled?: boolean }>("/auth/config", ac.signal)
+      .then((c) => {
+        setLoginEnabled(c.telegramLoginEnabled);
+        setVkLoginEnabled(c.vkLoginEnabled === true);
+      })
+      .catch(() => {
+        if (ac.signal.aborted) return;
+        setLoginEnabled(false);
+        setVkLoginEnabled(false);
+      });
     return () => ac.abort();
   }, [isDemo, retry]);
   useEffect(() => {
@@ -324,6 +336,7 @@ function App() {
     return (
       <LandingPage
         loginEnabled={loginEnabled}
+        vkLoginEnabled={vkLoginEnabled}
         notice={(authError && authMessages[authError]) || (failed ? "Не удалось подключиться к журналу." : undefined)}
         onRetry={failed ? () => setRetry((v) => v + 1) : undefined}
       />
@@ -1254,6 +1267,7 @@ function App() {
                           )}
                           {!isDemo && (
                             <div>
+                              {vkLoginEnabled && <VkAccountLink csrf={csrf} notice={authError ? authMessages[authError] : undefined} />}
                               <button
                                 className="secondary-button btn btn-outline-secondary"
                                 disabled={moreBusy}

@@ -82,7 +82,8 @@ def check_browser_request(request: Request, token: str):
 
 @router.get("/config")
 async def auth_config():
-    return {"telegramLoginEnabled": login_enabled()}
+    from app.vk_auth import vk_enabled
+    return {"telegramLoginEnabled": login_enabled(), "vkLoginEnabled": vk_enabled()}
 
 
 @router.get("/telegram/start")
@@ -158,17 +159,20 @@ async def callback(request: Request, session: Control):
         ExternalRef.external_id == str(telegram_id)).with_for_update())
     if not user or user.status != "active":
         return finish_redirect("approval")
+    return await issue_web_session(session, request, user.id, finish_redirect())
+
+
+async def issue_web_session(session: AsyncSession, request: Request, user_id: str, response: RedirectResponse):
     now = datetime.now(UTC)
-    await session.execute(delete(AuthSession).where(AuthSession.user_id == user.id, AuthSession.expires_at <= now))
+    await session.execute(delete(AuthSession).where(AuthSession.user_id == user_id, AuthSession.expires_at <= now))
     # Rotating an existing browser session must not revoke any other device.
     old_token = request.cookies.get(SESSION_COOKIE, "")
     if old_token and len(old_token) <= 200:
         await session.execute(delete(AuthSession).where(AuthSession.token_hash == hash_token(old_token),
             AuthSession.channel == "web"))
     token = secrets.token_urlsafe(32)
-    session.add(AuthSession(user_id=user.id, token_hash=hash_token(token), channel="web",
+    session.add(AuthSession(user_id=user_id, token_hash=hash_token(token), channel="web",
         expires_at=now + timedelta(seconds=WEB_SESSION_SECONDS)))
     await session.flush()
-    response = finish_redirect()
     set_cookie(response, SESSION_COOKIE, token, WEB_SESSION_SECONDS)
     return response

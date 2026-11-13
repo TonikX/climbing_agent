@@ -27,6 +27,8 @@ app.include_router(public_router)
 app.include_router(internal_router)
 from app.web_auth import router as web_auth_router, SESSION_COOKIE, csrf_token, clear_session_cookie
 app.include_router(web_auth_router)
+from app.vk_auth import router as vk_auth_router
+app.include_router(vk_auth_router)
 from app.training_memories import router as memories_router
 from app.story_media import router as story_router
 app.include_router(memories_router)
