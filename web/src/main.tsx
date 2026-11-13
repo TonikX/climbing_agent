@@ -139,6 +139,8 @@ function App() {
   const [csrf, setCsrf] = useState("");
   const [loginEnabled, setLoginEnabled] = useState(false);
   const [vkLoginEnabled, setVkLoginEnabled] = useState(false);
+  const [loginConfigStatus, setLoginConfigStatus] = useState<"loading" | "ready" | "failed">("loading");
+  const [loginConfigRetry, setLoginConfigRetry] = useState(0);
   const [authError] = useState(params.get("auth_error"));
   const authMessages: Record<string, string> = {
     expired: "Время входа истекло. Попробуйте ещё раз.",
@@ -168,18 +170,32 @@ function App() {
   useEffect(() => {
     if (isDemo) return;
     const ac = new AbortController();
+    setLoginConfigStatus("loading");
+    const timeout = window.setTimeout(() => {
+      setLoginConfigStatus("failed");
+      ac.abort();
+    }, 10000);
     request<{ telegramLoginEnabled: boolean; vkLoginEnabled?: boolean }>("/auth/config", ac.signal)
       .then((c) => {
+        if (ac.signal.aborted) return;
+        if (typeof c?.telegramLoginEnabled !== "boolean" ||
+            (c.vkLoginEnabled !== undefined && typeof c.vkLoginEnabled !== "boolean")) {
+          throw new Error("Invalid login configuration");
+        }
         setLoginEnabled(c.telegramLoginEnabled);
         setVkLoginEnabled(c.vkLoginEnabled === true);
+        setLoginConfigStatus("ready");
       })
       .catch(() => {
         if (ac.signal.aborted) return;
-        setLoginEnabled(false);
-        setVkLoginEnabled(false);
-      });
-    return () => ac.abort();
-  }, [isDemo, retry]);
+        setLoginConfigStatus("failed");
+      })
+      .finally(() => window.clearTimeout(timeout));
+    return () => {
+      window.clearTimeout(timeout);
+      ac.abort();
+    };
+  }, [isDemo, retry, loginConfigRetry]);
   useEffect(() => {
     const q = new URLSearchParams({ page, from: filters.from, to: filters.to });
     if (isDemo) q.set("demo", "1");
@@ -337,6 +353,8 @@ function App() {
       <LandingPage
         loginEnabled={loginEnabled}
         vkLoginEnabled={vkLoginEnabled}
+        loginConfigStatus={loginConfigStatus}
+        onRetryLoginConfig={() => setLoginConfigRetry((value) => value + 1)}
         notice={(authError && authMessages[authError]) || (failed ? "Не удалось подключиться к журналу." : undefined)}
         onRetry={failed ? () => setRetry((v) => v + 1) : undefined}
       />
