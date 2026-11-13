@@ -62,7 +62,7 @@ export function LandingPage({
                 <a className="landing-demo" href="/?demo=1">Попробовать без входа</a>
               </section>
             </div>
-            <p className="landing-caption">Для своего журнала запроси доступ в боте. Мы подтвердим заявку вручную.</p>
+            <p className="landing-caption">{vkLoginEnabled ? "Вход через VK ID сразу открывает личный журнал. Для доступа через Telegram-бота нужно подать заявку." : "Для своего журнала запроси доступ в боте. Мы подтвердим заявку вручную."}</p>
           </div>
           <section className="landing-preview" aria-labelledby="landing-preview-title">
             <h2 id="landing-preview-title">Вот так проходит тренировка</h2>
@@ -144,8 +144,9 @@ export function LandingPage({
         </section>
         <section className="landing-start" aria-labelledby="landing-start-heading">
           <h2 id="landing-start-heading">Следующая тренировка — уже в журнале</h2>
-          <p>Посмотри, как всё устроено, на примере готовых записей.</p>
+          <p>{vkLoginEnabled ? "Войди через VK ID, чтобы сразу открыть личный журнал." : "Посмотри, как всё устроено, на примере готовых записей."}</p>
           <div className="landing-actions">
+            {vkLoginEnabled && <a className="landing-cta" href="/api/v1/auth/vk/start">Войти через VK ID</a>}
             <a className="landing-cta" href="/?demo=1">Попробовать демо <ArrowUpRight size={17} aria-hidden="true" /></a>
             <a className="landing-demo" href={botUrl}>Открыть Telegram-бота</a>
           </div>

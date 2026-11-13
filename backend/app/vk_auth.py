@@ -1,4 +1,4 @@
-"""VK ID login for approved journals and explicit linking from a web session."""
+"""VK ID registration, login and explicit linking from a web session."""
 import base64
 import hashlib
 import re
@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 from sqlalchemy.dialects.postgresql import insert
 
 from app.auth import authenticate, hash_token
@@ -150,6 +150,9 @@ async def callback(request: Request, session: Control):
         vk_id = await exchange_identity(code, device_id, state, row.verifier)
     except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
         return finish(linking=linking, error="vk_failed")
+    # Serialize first registration and explicit linking for the same VK identity.
+    lock_id = int.from_bytes(hashlib.sha256(f"vk:{vk_id}".encode()).digest()[:8], signed=True)
+    await session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": lock_id})
     if linking:
         # Lock the journal owner to serialize links to the same journal.
         owner = await session.scalar(select(User).where(User.id == auth.user_id).with_for_update())
@@ -163,6 +166,11 @@ async def callback(request: Request, session: Control):
         return finish(linking=True, error=None if linked else "vk_conflict")
     user = await session.scalar(select(User).join(ExternalRef, ExternalRef.user_id == User.id).where(
         ExternalRef.system == "vk", ExternalRef.entity_type == "user", ExternalRef.external_id == vk_id).with_for_update())
-    if not user or user.status != "active":
-        return finish(error="vk_unlinked")
+    if not user:
+        user = User(name="Скалолаз", status="active", role="user")
+        session.add(user)
+        await session.flush()
+        session.add(ExternalRef(system="vk", entity_type="user", external_id=vk_id, user_id=user.id))
+    elif user.status != "active":
+        return finish(error="vk_access_denied")
     return await issue_web_session(session, request, user.id, finish())

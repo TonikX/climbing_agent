@@ -7,11 +7,12 @@ from unittest.mock import AsyncMock, patch
 
 from httpx import ASGITransport, AsyncClient
 from pydantic import SecretStr
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 
 from app.auth import hash_token
 from app.main import app
-from app.models import AuthSession, User, WebLoginState
+from app.models import AuthSession, ExternalRef, User, WebLoginState
+from app.public_models import AccessRequest
 from app.web_auth import LOGIN_COOKIE, SESSION_COOKIE, csrf_token
 from tests.test_auth_postgres import AuthPostgresTest
 
@@ -23,6 +24,39 @@ class WebAuthPostgresTest(unittest.IsolatedAsyncioTestCase):
     asyncSetUp = AuthPostgresTest.asyncSetUp
     asyncTearDown = AuthPostgresTest.asyncTearDown
     login = AuthPostgresTest.login
+
+    async def test_new_vk_user_can_use_web_journal_without_approval_or_telegram(self):
+        await self.browser()
+        patch("app.web_auth.get_settings", return_value=CONFIG).start()
+        patch("app.vk_auth.get_settings", return_value=CONFIG).start()
+        patch("app.vk_auth.exchange_identity", AsyncMock(return_value="987")).start()
+
+        async def sign_in():
+            started = await self.client.get("/api/v1/auth/vk/start")
+            state = parse_qs(urlsplit(started.headers["location"]).query)["state"][0]
+            return await self.client.get("/api/v1/auth/vk/callback", params={
+                "state": state, "code": "code", "device_id": "device",
+            })
+
+        self.assertEqual((await sign_in()).headers["location"], "https://journal.test/")
+        info = (await self.client.get("/api/v1/auth/session")).json()
+        uid = info["user"]["id"]
+        self.assertEqual(info["user"]["status"], "active")
+        self.assertEqual((await self.conn.execute(select(User.role).where(User.id == uid))).scalar_one(), "user")
+        self.assertEqual((await self.conn.execute(select(ExternalRef.system).where(ExternalRef.user_id == uid))).scalars().all(), ["vk"])
+        self.assertEqual((await self.conn.execute(select(func.count()).select_from(AccessRequest))).scalar_one(), 0)
+        headers = {"Origin": "https://journal.test", "X-CSRF-Token": info["csrfToken"]}
+        training = await self.client.post("/api/v1/trainings", headers=headers,
+                                          json={"date": "2026-11-13", "environment": "outdoor"})
+        self.assertEqual(training.status_code, 201, training.text)
+        self.client.cookies.clear()
+        self.assertEqual((await sign_in()).headers["location"], "https://journal.test/")
+        self.assertEqual((await self.client.get("/api/v1/auth/session")).json()["user"]["id"], uid)
+        self.assertEqual((await self.client.get("/api/v1/trainings/" + training.json()["id"])).status_code, 200)
+        await self.conn.execute(update(User).where(User.id == uid).values(status="blocked"))
+        self.client.cookies.clear()
+        self.assertIn("vk_access_denied", (await sign_in()).headers["location"])
+        self.assertEqual((await self.client.get("/api/v1/auth/session")).status_code, 401)
 
     async def test_vk_link_opens_same_journal_and_rejects_another_owner(self):
         await self.browser()

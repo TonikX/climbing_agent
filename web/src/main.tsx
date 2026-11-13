@@ -147,7 +147,7 @@ function App() {
     approval: "Сначала запросите доступ через бота и дождитесь подтверждения.",
     vk_failed: "VK ID не подтвердил вход. Попробуйте ещё раз.",
     vk_conflict: "Этот VK ID уже связан с журналом или в профиле привязан другой аккаунт.",
-    vk_unlinked: "Этот VK ID ещё не привязан. Войдите через Telegram и привяжите VK ID в профиле.",
+    vk_access_denied: "Доступ к этому журналу ограничен.",
   };
   const [data, setData] = useState<{
     summary: Summary;
