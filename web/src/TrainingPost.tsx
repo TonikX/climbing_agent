@@ -1,13 +1,14 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { FileText, Images, PanelsTopLeft, Send } from "lucide-react";
 import { ApiError, request, type Training } from "./api";
 import { buildTrainingPost } from "./training-post";
 import { TrainingStory } from "./TrainingStory";
 
 const POST_SECTIONS = [
-  ["text", "Текст"],
-  ["photos", "Фото"],
-  ["share", "Отправка"],
-  ["story", "Сторис"],
+  ["text", "Текст", FileText],
+  ["photos", "Фото", Images],
+  ["share", "Отправка", Send],
+  ["story", "Сторис", PanelsTopLeft],
 ] as const;
 type PostSection = (typeof POST_SECTIONS)[number][0];
 
@@ -72,6 +73,18 @@ function PostDialog({
     setSection(next);
     if (scrollArea.current) scrollArea.current.scrollTop = 0;
     sectionButtons.current[next]?.focus();
+  }
+
+  function panelProps(name: PostSection) {
+    const active = section === name;
+    return {
+      id: id + "-" + name,
+      role: "tabpanel",
+      "aria-labelledby": id + "-tab-" + name,
+      className: active ? "tab-pane active" : "tab-pane",
+      tabIndex: 0,
+      hidden: !active,
+    };
   }
 
   function close() {
@@ -291,25 +304,49 @@ function PostDialog({
           onClick={close}
         />
       </header>
-      <nav className="social-post-nav" aria-label="Разделы черновика">
-        {POST_SECTIONS.map(([name, label]) => (
+      <div
+        className="nav nav-pills nav-justified flex-nowrap social-post-nav"
+        role="tablist"
+        aria-label="Разделы черновика"
+        onKeyDown={(event) => {
+          const index = POST_SECTIONS.findIndex(([name]) => name === section);
+          const last = POST_SECTIONS.length - 1;
+          const destinations: Partial<Record<string, number>> = {
+            ArrowLeft: index === 0 ? last : index - 1,
+            ArrowRight: index === last ? 0 : index + 1,
+            Home: 0,
+            End: last,
+          };
+          const next = destinations[event.key];
+          if (typeof next === "number") {
+            event.preventDefault();
+            goTo(POST_SECTIONS[next][0]);
+          }
+        }}
+      >
+        {POST_SECTIONS.map(([name, label, Icon]) => (
           <button
             type="button"
             key={name}
+            id={id + "-tab-" + name}
+            className={section === name ? "nav-link active" : "nav-link"}
+            role="tab"
+            tabIndex={section === name ? 0 : -1}
             ref={(button) => {
               if (button) sectionButtons.current[name] = button;
               else delete sectionButtons.current[name];
             }}
-            aria-current={section === name ? "step" : undefined}
+            aria-selected={section === name}
             aria-controls={id + "-" + name}
             onClick={() => goTo(name)}
           >
-            {label}
+            <Icon size={18} aria-hidden="true" />
+            <span>{label}</span>
           </button>
         ))}
-      </nav>
-      <div className="social-post-body" ref={scrollArea}>
-        <section id={id + "-text"} hidden={section !== "text"}>
+      </div>
+      <div className="tab-content social-post-body" ref={scrollArea}>
+        <section {...panelProps("text")}>
           <label>
             Текст поста
             <textarea
@@ -393,7 +430,7 @@ function PostDialog({
             </section>
           )}
         </section>
-        <section id={id + "-photos"} hidden={section !== "photos"}>
+        <section {...panelProps("photos")}>
           <fieldset className="social-post-photos">
             <legend>Фотографии к посту</legend>
             {photos.length > 0 && (
@@ -495,7 +532,7 @@ function PostDialog({
             )}
           </fieldset>
         </section>
-        <section id={id + "-share"} hidden={section !== "share"}>
+        <section {...panelProps("share")}>
           {!demo && (
             <section
               className="social-post-destination"
@@ -611,7 +648,7 @@ function PostDialog({
             )}
           </section>
         </section>
-        <section id={id + "-story"} hidden={section !== "story"}>
+        <section {...panelProps("story")}>
           <TrainingStory
             active={section === "story"}
             caption={caption}

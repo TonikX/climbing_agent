@@ -75,6 +75,7 @@ test("a shared post sends reordered photos and keeps the caption until a suggest
     await readFile(new URL("../src/TrainingPost.tsx", import.meta.url), "utf8")
   )
     .replace('"./api"', JSON.stringify(api))
+    .replace('"lucide-react"', JSON.stringify(import.meta.resolve("lucide-react")))
     .replace('"./training-post"', JSON.stringify(builder))
     .replace('"./TrainingStory"', JSON.stringify(storyComponent));
   const postJs = ts
@@ -161,6 +162,17 @@ test("a shared post sends reordered photos and keeps the caption until a suggest
       ),
     );
     await click("Создать пост в социальных сетях");
+    const textTab = document.querySelector('[role="tab"][aria-selected="true"]');
+    assert.equal(textTab.textContent.trim(), "Текст");
+    await React.act(async () => {
+      textTab.focus();
+      textTab.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    });
+    const photoTab = document.activeElement;
+    assert.equal(photoTab.textContent.trim(), "Фото");
+    assert.equal(photoTab.getAttribute("aria-selected"), "true");
+    assert.equal(document.getElementById(photoTab.getAttribute("aria-controls")).hidden, false);
+    await click("Текст");
     assert.ok(document.querySelector('textarea:not([readonly])').closest("section").hidden === false);
     assert.ok(document.querySelector('[aria-label="Отправка в Telegram"]').closest("[hidden]"));
     await click("К фотографиям");
