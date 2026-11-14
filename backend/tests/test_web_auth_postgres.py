@@ -17,7 +17,11 @@ from app.web_auth import LOGIN_COOKIE, SESSION_COOKIE, csrf_token
 from tests.test_auth_postgres import AuthPostgresTest
 
 CONFIG = SimpleNamespace(web_origin="https://journal.test", telegram_oidc_client_id="123456",
-                         telegram_oidc_client_secret=SecretStr("test-client-secret"), vk_id_client_id="123")
+                         telegram_oidc_client_secret=SecretStr("test-client-secret"), vk_id_client_id="123",
+                         open_registration=False)
+OPEN_CONFIG = SimpleNamespace(web_origin="https://journal.test", telegram_oidc_client_id="123456",
+                              telegram_oidc_client_secret=SecretStr("test-client-secret"), vk_id_client_id="123",
+                              open_registration=True)
 
 
 class WebAuthPostgresTest(unittest.IsolatedAsyncioTestCase):
@@ -107,11 +111,12 @@ class WebAuthPostgresTest(unittest.IsolatedAsyncioTestCase):
         self.client = AsyncClient(transport=ASGITransport(app=app), base_url="https://journal.test", follow_redirects=False)
         self.addCleanup(patch.stopall)
 
-    async def handshake(self):
+    async def handshake(self, config=CONFIG):
         client = SimpleNamespace(create_authorization_url=AsyncMock(return_value={"url": "https://oauth.telegram.org/auth"}),
             fetch_access_token=AsyncMock(return_value={"id_token": "signed"}),
             parse_id_token=AsyncMock(return_value={"id": 42, "sub": "wrong-identity"}))
-        patch("app.web_auth.get_settings", return_value=CONFIG).start()
+        patch("app.web_auth.get_settings", return_value=config).start()
+        patch("app.access.get_settings", return_value=config).start()
         patch("app.web_auth.oidc_client", return_value=client).start()
         started = await self.client.get("/api/v1/auth/telegram/start")
         self.assertEqual(started.status_code, 302, started.text)
@@ -148,6 +153,20 @@ class WebAuthPostgresTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.client.post("/api/v1/auth/logout", headers=headers)).status_code, 204)
         self.assertEqual((await self.client.get("/api/v1/me")).status_code, 401)
         self.assertEqual((await self.client.get("/api/v1/me", headers=bearer)).status_code, 200)
+
+    async def test_open_registration_creates_active_telegram_web_user(self):
+        await self.browser()
+        state, provider = await self.handshake(OPEN_CONFIG)
+        provider.parse_id_token.return_value = {"id": 777, "sub": "different-from-telegram-id"}
+        response = await self.client.get("/api/v1/auth/telegram/callback", params={"state": state, "code": "code"})
+        self.assertEqual(response.status_code, 303, response.text)
+        self.assertEqual(response.headers["location"], "https://journal.test/")
+        session = (await self.client.get("/api/v1/auth/session")).json()
+        uid = session["user"]["id"]
+        self.assertEqual(session["user"]["status"], "active")
+        self.assertEqual((await self.conn.execute(select(ExternalRef.system).where(
+            ExternalRef.user_id == uid))).scalars().all(), ["telegram"])
+        self.assertEqual((await self.conn.execute(select(func.count()).select_from(AccessRequest))).scalar_one(), 0)
 
     async def test_wrong_browser_pending_account_and_invalid_token_cannot_log_in(self):
         await self.browser()

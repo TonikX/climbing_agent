@@ -3,7 +3,7 @@ import hashlib
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.dialects.postgresql import insert
 
@@ -12,17 +12,38 @@ from app.models import ExternalRef, User, new_id
 from app.public_models import AccessRequest, AuditEvent, Outbox
 
 
-async def telegram_user(session: AsyncSession, telegram_id: str, name: str = "Скалолаз") -> User:
+async def activate_open_registration(session: AsyncSession, user: User) -> None:
+    """Turn an existing approval-era account into an active open-registration account."""
+    if user.status != "pending_approval":
+        return
+    user.status = "active"
+    await session.execute(update(AccessRequest).where(
+        AccessRequest.user_id == user.id, AccessRequest.status == "pending"
+    ).values(status="approved", decided_at=datetime.now(UTC), decided_by="open-registration"))
+    session.add(AuditEvent(actor_id="system", action="access:auto-approved", subject_id=user.id))
+
+
+async def telegram_user(session: AsyncSession, telegram_id: str, name: str = "Скалолаз", *,
+                        web_login: bool = False) -> User | None:
+    cfg = get_settings()
     key = int.from_bytes(hashlib.sha256(f"telegram:{telegram_id}".encode()).digest()[:8], signed=True)
     await session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": key})
     user = await session.scalar(select(User).join(ExternalRef, ExternalRef.user_id == User.id).where(
-        ExternalRef.system == "telegram", ExternalRef.entity_type == "user", ExternalRef.external_id == telegram_id))
+        ExternalRef.system == "telegram", ExternalRef.entity_type == "user",
+        ExternalRef.external_id == telegram_id).with_for_update(of=User).execution_options(populate_existing=True))
     if not user:
-        user = User(name=name[:200] or "Скалолаз", timezone="Europe/Moscow", status="pending_approval")
+        if web_login and not cfg.open_registration:
+            return None
+        status = "active" if cfg.open_registration else "pending_approval"
+        user = User(name=name[:200] or "Скалолаз", timezone="Europe/Moscow", status=status)
         session.add(user)
         await session.flush()
         session.add(ExternalRef(system="telegram", entity_type="user", external_id=telegram_id, user_id=user.id))
+        if cfg.open_registration:
+            session.add(AuditEvent(actor_id="system", action="access:open-registration", subject_id=user.id))
         await session.flush()
+    elif cfg.open_registration:
+        await activate_open_registration(session, user)
     return user
 
 
@@ -45,6 +66,9 @@ async def request_access(session: AsyncSession, user: User, telegram_id: str, us
     await session.scalar(select(User).where(User.id == user.id).with_for_update())
     if user.status == "blocked":
         return "Доступ заблокирован. Повторная заявка недоступна."
+    if cfg.open_registration and user.status == "pending_approval":
+        await activate_open_registration(session, user)
+        return "Доступ открыт. Нажмите /journal."
     if user.status == "active":
         return "Доступ уже открыт. Нажмите /journal."
     last = await session.scalar(select(AccessRequest).where(AccessRequest.user_id == user.id)

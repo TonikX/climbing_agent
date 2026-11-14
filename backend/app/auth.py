@@ -4,10 +4,11 @@ import secrets
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import AuthSession, ExternalRef, User
+from app.access import telegram_user
+from app.models import AuthSession, User
 
 SESSION_SECONDS = 15 * 60
 
@@ -17,17 +18,8 @@ def hash_token(token: str) -> str:
 
 
 async def telegram_login(session: AsyncSession, telegram_id: str) -> dict:
-    # Serialize first registration as well as simultaneous logins for the same identity.
-    lock_id = int.from_bytes(hashlib.sha256(f"telegram:{telegram_id}".encode()).digest()[:8], signed=True)
-    await session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": lock_id})
-    user = await session.scalar(select(User).join(ExternalRef, ExternalRef.user_id == User.id).where(
-        ExternalRef.system == "telegram", ExternalRef.entity_type == "user", ExternalRef.external_id == telegram_id).with_for_update())
-    if not user:
-        user = User(name="Скалолаз", timezone="Europe/Moscow", status="pending_approval")
-        session.add(user)
-        await session.flush()
-        session.add(ExternalRef(system="telegram", entity_type="user", external_id=telegram_id, user_id=user.id))
-    if user.status != "active":
+    user = await telegram_user(session, telegram_id)
+    if not user or user.status != "active":
         raise HTTPException(403, "Access requires owner approval")
     now = datetime.now(UTC)
     await session.execute(delete(AuthSession).where(AuthSession.user_id == user.id, AuthSession.expires_at <= now))

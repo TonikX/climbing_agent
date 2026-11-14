@@ -139,6 +139,7 @@ function App() {
   const [csrf, setCsrf] = useState("");
   const [loginEnabled, setLoginEnabled] = useState(false);
   const [vkLoginEnabled, setVkLoginEnabled] = useState(false);
+  const [openRegistration, setOpenRegistration] = useState(true);
   const [loginConfigStatus, setLoginConfigStatus] = useState<"loading" | "ready" | "failed">("loading");
   const [loginConfigRetry, setLoginConfigRetry] = useState(0);
   const [authError] = useState(params.get("auth_error"));
@@ -175,7 +176,7 @@ function App() {
       setLoginConfigStatus("failed");
       ac.abort();
     }, 10000);
-    request<{ telegramLoginEnabled: boolean; vkLoginEnabled?: boolean }>("/auth/config", ac.signal)
+    request<{ telegramLoginEnabled: boolean; vkLoginEnabled?: boolean; openRegistration?: boolean }>("/auth/config", ac.signal)
       .then((c) => {
         if (ac.signal.aborted) return;
         if (typeof c?.telegramLoginEnabled !== "boolean" ||
@@ -184,6 +185,7 @@ function App() {
         }
         setLoginEnabled(c.telegramLoginEnabled);
         setVkLoginEnabled(c.vkLoginEnabled === true);
+        setOpenRegistration(c.openRegistration !== false);
         setLoginConfigStatus("ready");
       })
       .catch(() => {
@@ -353,6 +355,7 @@ function App() {
       <LandingPage
         loginEnabled={loginEnabled}
         vkLoginEnabled={vkLoginEnabled}
+        openRegistration={openRegistration}
         loginConfigStatus={loginConfigStatus}
         onRetryLoginConfig={() => setLoginConfigRetry((value) => value + 1)}
         notice={(authError && authMessages[authError]) || (failed ? "Не удалось подключиться к журналу." : undefined)}

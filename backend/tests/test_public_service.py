@@ -162,8 +162,10 @@ class PublicServiceTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         await self.asyncSetUpBase()
         cfg = get_settings().model_copy(update={"access_approver_telegram_id": "1", "access_approval_chat_id": "1",
-            "ai_daily_budget_units": 10, "ai_call_reservation_units": 1, "telegram_bot_id": "123"})
-        self.patches = [patch(module+".get_settings", return_value=cfg) for module in ("app.access", "app.jobs", "app.telegram_actions")]
+            "ai_daily_budget_units": 10, "ai_call_reservation_units": 1, "telegram_bot_id": "123",
+            "open_registration": False})
+        self.patches = [patch(module+".get_settings", return_value=cfg) for module in
+                        ("app.access", "app.jobs", "app.telegram_actions")]
         for item in self.patches:
             item.start()
         self.n = 0

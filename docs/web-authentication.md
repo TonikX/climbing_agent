@@ -10,8 +10,11 @@
 Используется OIDC Authorization Code + PKCE S256, `openid profile`.
 Проверка подписи и claims выполняется Authlib; отдельный UserInfo-запрос не нужен.
 Идентичность берётся из подтверждённого Telegram `id`, не из OIDC `sub`.
-Веб-вход не создаёт пользователей и не выдаёт одобрение: неизвестный,
-ожидающий одобрения или заблокированный аккаунт не получает сессию.
+При `OPEN_REGISTRATION=true` (по умолчанию) неизвестный Telegram ID создаёт
+активный аккаунт, а ожидающий одобрения активируется. При
+`OPEN_REGISTRATION=false` веб-вход не создаёт пользователей и не выдаёт
+одобрение: неизвестный, ожидающий или заблокированный аккаунт не получает
+сессию. Заблокированный аккаунт не получает сессию ни в одном режиме.
 
 ## Настройка
 
@@ -23,6 +26,7 @@ redirect URI `https://YOUR_HOST/api/v1/auth/telegram/callback`.
 WEB_ORIGIN=https://YOUR_HOST
 TELEGRAM_OIDC_CLIENT_ID=YOUR_CLIENT_ID
 TELEGRAM_OIDC_CLIENT_SECRET=YOUR_CLIENT_SECRET
+OPEN_REGISTRATION=true
 ```
 
 Secret — отдельное значение из Login Widget, не токен Telegram-бота.

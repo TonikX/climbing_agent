@@ -23,6 +23,7 @@ x-runtime: &runtime
 
 x-api-env: &api-env
   PUBLIC_MODE: "true"
+  OPEN_REGISTRATION: "${OPEN_REGISTRATION:-true}"
   INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY}
   DB_HOST: postgres
   DB_NAME: ${POSTGRES_DB:-climbing_journal}

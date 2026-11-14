@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     db_control_user: str | None = None
     db_control_password: SecretStr | None = None
     public_mode: bool = False
+    open_registration: bool = True
     access_approver_telegram_id: str | None = None
     access_approval_chat_id: str | None = None
     access_retry_hours: int = 24

@@ -8,13 +8,14 @@ from urllib.parse import urlsplit
 from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
-from sqlalchemy import delete, select
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import hash_token
+from app.access import telegram_user
 from app.config import get_settings
 from app.db import get_control_session
-from app.models import AuthSession, ExternalRef, User, WebLoginState
+from app.models import AuthSession, WebLoginState
 
 router = APIRouter(prefix="/api/v1/auth", tags=["web authentication"])
 SESSION_COOKIE = "__Host-climbing_session"
@@ -83,7 +84,8 @@ def check_browser_request(request: Request, token: str):
 @router.get("/config")
 async def auth_config():
     from app.vk_auth import vk_enabled
-    return {"telegramLoginEnabled": login_enabled(), "vkLoginEnabled": vk_enabled()}
+    return {"telegramLoginEnabled": login_enabled(), "vkLoginEnabled": vk_enabled(),
+            "openRegistration": get_settings().open_registration}
 
 
 @router.get("/telegram/start")
@@ -154,9 +156,7 @@ async def callback(request: Request, session: Control):
             return finish_redirect("failed")
     except Exception:
         return finish_redirect("failed")
-    user = await session.scalar(select(User).join(ExternalRef, ExternalRef.user_id == User.id).where(
-        ExternalRef.system == "telegram", ExternalRef.entity_type == "user",
-        ExternalRef.external_id == str(telegram_id)).with_for_update())
+    user = await telegram_user(session, str(telegram_id), web_login=True)
     if not user or user.status != "active":
         return finish_redirect("approval")
     return await issue_web_session(session, request, user.id, finish_redirect())

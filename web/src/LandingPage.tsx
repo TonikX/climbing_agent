@@ -23,6 +23,7 @@ const tripPhotos = [
 export function LandingPage({
   loginEnabled,
   vkLoginEnabled,
+  openRegistration,
   loginConfigStatus,
   onRetryLoginConfig,
   notice,
@@ -30,6 +31,7 @@ export function LandingPage({
 }: {
   loginEnabled: boolean;
   vkLoginEnabled: boolean;
+  openRegistration: boolean;
   loginConfigStatus: "loading" | "ready" | "failed";
   onRetryLoginConfig: () => void;
   notice?: string;
@@ -144,13 +146,21 @@ export function LandingPage({
               </div>
               {loginConfigStatus === "ready" && (
                 <p className="landing-fineprint">
-                  {vkLoginEnabled
-                    ? loginEnabled
-                      ? "VK ID открывает журнал сразу, Telegram — после заявки в боте."
-                      : "VK ID открывает журнал сразу."
-                    : loginEnabled
-                      ? "Доступ к журналу — после заявки в Telegram-боте."
-                      : "Свой журнал — после заявки в Telegram-боте."}
+                  {openRegistration
+                    ? vkLoginEnabled
+                      ? loginEnabled
+                        ? "Регистрация без подтверждения: VK ID или Telegram."
+                        : "Регистрация без подтверждения через VK ID."
+                      : loginEnabled
+                        ? "Регистрация без подтверждения через Telegram."
+                        : "Регистрация без подтверждения в Telegram-боте."
+                    : vkLoginEnabled
+                      ? loginEnabled
+                        ? "VK ID открывает журнал сразу, Telegram — после заявки в боте."
+                        : "VK ID открывает журнал сразу."
+                      : loginEnabled
+                        ? "Доступ к журналу — после заявки в Telegram-боте."
+                        : "Свой журнал — после заявки в Telegram-боте."}
                 </p>
               )}
             </div>
@@ -423,7 +433,9 @@ export function LandingPage({
             <p className="landing-final-lead">
               {vkLoginEnabled
                 ? "Войди через VK ID — журнал откроется сразу."
-                : loginEnabled
+                : openRegistration
+                  ? "Войди через Telegram или начни вести журнал в боте."
+                  : loginEnabled
                   ? "Запроси доступ в Telegram-боте."
                   : "Посмотри, как устроен журнал, на демо-записях."}
             </p>
