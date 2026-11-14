@@ -7,6 +7,7 @@ import {
   Send,
 } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
+import { FeedbackButton } from "./FeedbackButton";
 import "./landing.css";
 
 const botUrl = "https://t.me/anton_climbing_bot";
@@ -484,6 +485,7 @@ export function LandingPage({
           </div>
         </div>
       </footer>
+      <FeedbackButton page="landing" />
     </div>
   );
 }

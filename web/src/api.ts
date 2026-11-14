@@ -106,7 +106,13 @@ export type Training = {
   demoLocation?: string;
   demoSector?: string;
 };
-export type User = { name: string; timezone: string; status: string };
+export type User = {
+  id: string;
+  name: string;
+  timezone: string;
+  status: string;
+  role: string;
+};
 export type Place = { id: string; name: string; region: string | null };
 export type PlaceFilters = { regions: string[]; areas: Place[] };
 export type Filters = {
@@ -225,3 +231,139 @@ export const trainingPage = (
       (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""),
     signal,
   );
+
+export type FeedbackKind = "idea" | "bug" | "other";
+
+export async function sendFeedback(
+  body: { kind: FeedbackKind; message: string; contact?: string; page?: string },
+  csrf?: string,
+): Promise<{ id: string }> {
+  const r = await fetch("/api/v1/feedback", {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      ...(csrf ? { "X-CSRF-Token": csrf } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new ApiError(r.status);
+  return r.json();
+}
+
+export type AdminUser = {
+  id: string;
+  name: string;
+  status: string;
+  role: string;
+  timezone: string;
+  created_at: string;
+  telegram_id: string | null;
+  vk_id: string | null;
+  trainings_count: number;
+  ascents_count: number;
+  last_activity_at: string | null;
+};
+
+export type AdminUserPage = {
+  items: AdminUser[];
+  total: number;
+  offset: number;
+  limit: number;
+};
+
+export type AdminUserCreate = {
+  name: string;
+  timezone: string;
+  role: "user" | "support" | "admin";
+  status: "pending_approval" | "active" | "blocked";
+  telegram_id?: string;
+  vk_id?: string;
+};
+
+export type AdminStats = {
+  users: {
+    total: number;
+    active: number;
+    pending_approval: number;
+    blocked: number;
+    admins: number;
+    new_7d: number;
+    new_30d: number;
+  };
+  trainings: { total: number; active: number; completed: number; last_7d: number };
+  ascents: { total: number; last_7d: number };
+  photos: { total: number };
+  feedback: { total: number; new: number; last_7d: number };
+  catalog: { locations: number; sections: number; routes: number };
+};
+
+export type AdminFeedback = {
+  id: string;
+  user_id: string | null;
+  user_name: string | null;
+  kind: string;
+  message: string;
+  contact: string | null;
+  page: string | null;
+  status: "new" | "read" | "resolved";
+  created_at: string;
+};
+
+export type AdminFeedbackPage = {
+  items: AdminFeedback[];
+  total: number;
+  offset: number;
+  limit: number;
+};
+
+export function adminStats(signal?: AbortSignal): Promise<AdminStats> {
+  return request<AdminStats>("/admin/stats", signal);
+}
+
+export function adminUsers(
+  params: { q?: string; status?: string; offset?: number; limit?: number },
+  signal?: AbortSignal,
+): Promise<AdminUserPage> {
+  const q = new URLSearchParams();
+  if (params.q?.trim()) q.set("q", params.q.trim());
+  if (params.status) q.set("status", params.status);
+  q.set("offset", String(params.offset ?? 0));
+  q.set("limit", String(params.limit ?? 25));
+  return request<AdminUserPage>("/admin/users?" + q, signal);
+}
+
+export function createAdminUser(
+  body: AdminUserCreate,
+  csrf: string,
+): Promise<AdminUser> {
+  return request<AdminUser>("/admin/users", undefined, {
+    method: "POST",
+    csrf,
+    body,
+  });
+}
+
+export function adminFeedback(
+  params: { status?: string; offset?: number; limit?: number },
+  signal?: AbortSignal,
+): Promise<AdminFeedbackPage> {
+  const q = new URLSearchParams();
+  if (params.status) q.set("status", params.status);
+  q.set("offset", String(params.offset ?? 0));
+  q.set("limit", String(params.limit ?? 20));
+  return request<AdminFeedbackPage>("/admin/feedback?" + q, signal);
+}
+
+export function setFeedbackStatus(
+  id: string,
+  status: "new" | "read" | "resolved",
+  csrf: string,
+): Promise<AdminFeedback> {
+  return request<AdminFeedback>(
+    `/admin/feedback/${encodeURIComponent(id)}`,
+    undefined,
+    { method: "PATCH", csrf, body: { status } },
+  );
+}

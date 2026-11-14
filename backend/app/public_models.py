@@ -119,6 +119,30 @@ class AuditEvent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
 
 
+class Feedback(Base):
+    """User feedback from the landing and journal; readable only by control/admin."""
+    __tablename__ = "feedback"
+    __table_args__ = (
+        CheckConstraint("kind IN ('idea', 'bug', 'other')", name="ck_feedback_kind"),
+        CheckConstraint("status IN ('new', 'read', 'resolved')", name="ck_feedback_status"),
+        Index("ix_feedback_created_at", "created_at"),
+        Index("ix_feedback_status_created", "status", "created_at"),
+        Index("ix_feedback_ip_created", "ip_hash", "created_at"),
+    )
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: new_id("feedback"))
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    kind: Mapped[str] = mapped_column(String(20), default="other", server_default=text("'other'"))
+    message: Mapped[str] = mapped_column(Text)
+    contact: Mapped[str | None] = mapped_column(String(200))
+    page: Mapped[str | None] = mapped_column(String(200))
+    ip_hash: Mapped[str | None] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(20), default="new", server_default=text("'new'"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("now()"), onupdate=text("now()")
+    )
+
+
 class DeletionRecord(Base):
     __tablename__ = "deletion_records"
     # Export to independent backup storage before restoring any database backup.

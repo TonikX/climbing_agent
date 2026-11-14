@@ -25,6 +25,10 @@ app.middleware("http")(request_telemetry)
 from app.public_api import router as public_router, internal as internal_router
 app.include_router(public_router)
 app.include_router(internal_router)
+from app.admin_api import router as admin_router
+from app.feedback_api import router as feedback_router
+app.include_router(admin_router)
+app.include_router(feedback_router)
 from app.web_auth import router as web_auth_router, SESSION_COOKIE, csrf_token, clear_session_cookie
 app.include_router(web_auth_router)
 from app.vk_auth import router as vk_auth_router
@@ -65,11 +69,13 @@ async def osm_gyms_open_data(session: Session, response: Response):
 async def ready(session: Session, control: ControlSession) -> dict[str, str]:
     await session.execute(text("select 1"))
     from app.config import get_settings
-    if get_settings().public_mode:
-        cfg = get_settings()
-        if not cfg.access_approver_telegram_id or not cfg.access_approver_telegram_id.isdigit() or cfg.access_approval_chat_id != cfg.access_approver_telegram_id:
+    cfg = get_settings()
+    if cfg.public_mode:
+        if not cfg.open_registration and (
+                not cfg.access_approver_telegram_id or not cfg.access_approver_telegram_id.isdigit()
+                or cfg.access_approval_chat_id != cfg.access_approver_telegram_id):
             raise HTTPException(503, "Verified private approver chat required")
-        if not get_settings().db_control_user or get_settings().db_control_user == get_settings().db_user:
+        if not cfg.db_control_user or cfg.db_control_user == cfg.db_user:
             raise HTTPException(503, "Separate control/runtime roles required")
         role = (await session.execute(text("SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user"))).one()
         owner = await session.scalar(text("SELECT EXISTS(SELECT FROM pg_tables WHERE schemaname='public' AND pg_has_role(current_user,tableowner,'MEMBER'))"))
@@ -92,11 +98,17 @@ async def ready(session: Session, control: ControlSession) -> dict[str, str]:
             AND relname=ANY(CAST(:tables AS text[])) AND relrowsecurity AND relforcerowsecurity"""), {"tables": tables})
         if protected != len(tables):
             raise HTTPException(503, "Row security is incomplete")
-        approver = await control.scalar(select(User.id).join(ExternalRef, ExternalRef.user_id == User.id).where(
-            User.status == "active", User.role == "admin", ExternalRef.system == "telegram",
-            ExternalRef.entity_type == "user", ExternalRef.external_id == cfg.access_approver_telegram_id))
-        if not approver:
-            raise HTTPException(503, "Configured approver has not been verified and activated")
+        if cfg.open_registration:
+            admin = await control.scalar(select(User.id).where(
+                User.status == "active", User.role == "admin").limit(1))
+            if not admin:
+                raise HTTPException(503, "No active administrator")
+        else:
+            approver = await control.scalar(select(User.id).join(ExternalRef, ExternalRef.user_id == User.id).where(
+                User.status == "active", User.role == "admin", ExternalRef.system == "telegram",
+                ExternalRef.entity_type == "user", ExternalRef.external_id == cfg.access_approver_telegram_id))
+            if not approver:
+                raise HTTPException(503, "Configured approver has not been verified and activated")
     return {"status": "ready"}
 
 

@@ -21,6 +21,7 @@ import {
   Menu,
   X,
   ExternalLink,
+  ShieldCheck,
 } from "lucide-react";
 import {
   ApiError,
@@ -55,11 +56,14 @@ import "./themes.css";
 import "./concept-design.css";
 import { LandingPage } from "./LandingPage";
 import { VkAccountLink } from "./VkAccountLink";
-type Page = "overview" | "trainings" | "profile";
+import { AdminPage } from "./AdminPage";
+import { FeedbackButton } from "./FeedbackButton";
+type Page = "overview" | "trainings" | "profile" | "admin";
 const navigation = [
   { id: "overview", label: "Обзор", icon: LayoutDashboard },
   { id: "trainings", label: "Тренировки", icon: NotebookTabs },
   { id: "profile", label: "Профиль", icon: UserRound },
+  { id: "admin", label: "Админка", icon: ShieldCheck },
 ] as const;
 const date = (value: string) =>
   new Intl.DateTimeFormat("ru", { day: "numeric", month: "long" }).format(
@@ -107,10 +111,12 @@ function App() {
   );
   const advanced = statisticsView === "advanced";
   const [isDemo, setDemo] = useState(params.get("demo") === "1");
-  const [page, setPage] = useState<Page>(
-    (navigation.some((n) => n.id === params.get("page"))
-      ? params.get("page")
-      : "overview") as Page,
+  const [page, setPage] = useState<Page>(() =>
+    location.pathname.replace(/\/+$/, "") === "/admin"
+      ? "admin"
+      : ((navigation.some((n) => n.id === params.get("page"))
+          ? params.get("page")
+          : "overview") as Page),
   );
   const iso = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -136,6 +142,10 @@ function App() {
   const [capture, setCapture] = useState(false);
   const [repeatAttempt, setRepeatAttempt] = useState<Attempt | null>(null);
   const [user, setUser] = useState<User | null>(null);
+  const isAdmin = user?.role === "admin";
+  const visibleNavigation = isAdmin
+    ? navigation
+    : navigation.filter((n) => n.id !== "admin");
   const [csrf, setCsrf] = useState("");
   const [loginEnabled, setLoginEnabled] = useState(false);
   const [vkLoginEnabled, setVkLoginEnabled] = useState(false);
@@ -168,6 +178,9 @@ function App() {
     areas: [],
   });
   const generation = useRef(0);
+  useEffect(() => {
+    if (user && page === "admin" && !isAdmin) setPage("overview");
+  }, [user, page, isAdmin]);
   useEffect(() => {
     if (isDemo) return;
     const ac = new AbortController();
@@ -207,7 +220,11 @@ function App() {
     if (filters.environment) q.set("environment", filters.environment);
     if (filters.discipline) q.set("discipline", filters.discipline);
     q.set("view", statisticsView);
-    history.replaceState(null, "", "?" + q);
+    if (page === "admin") {
+      history.replaceState(null, "", "/admin");
+      return;
+    }
+    history.replaceState(null, "", "/?" + q);
   }, [page, filters, isDemo, statisticsView]);
   useEffect(() => {
     const ac = new AbortController();
@@ -224,9 +241,11 @@ function App() {
     setTrainings([]);
     if (isDemo) {
       setUser({
+        id: "demo",
         name: "Александр",
         timezone: "Europe/Moscow",
         status: "active",
+        role: "user",
       });
       setData({
         summary: demo.summary,
@@ -373,7 +392,7 @@ function App() {
       className={`shell journal-concept ${page === "overview" && !selected ? "is-overview" : ""}`}
     >
       <aside className={mobile ? "sidebar open" : "sidebar"}>
-        <a className="brand" href="?page=overview">
+        <a className="brand" href="/">
           <span className="brand-icon">
             <Mountain size={26} />
           </span>
@@ -388,9 +407,11 @@ function App() {
         >
           <X />
         </button>
-        <div className="nav-label">ЛИЧНЫЙ КАБИНЕТ</div>
+        <div className="nav-label">
+          {page === "admin" ? "УПРАВЛЕНИЕ" : "ЛИЧНЫЙ КАБИНЕТ"}
+        </div>
         <nav aria-label="Основная навигация">
-          {navigation.map((n) => (
+          {visibleNavigation.map((n) => (
             <button
               key={n.id}
               className={
@@ -440,16 +461,18 @@ function App() {
             <Menu />
           </button>
           <span>
-            Личный журнал{" "}
+            {page === "admin" ? "Управление" : "Личный журнал"}{" "}
             <span className="crumb">
               / {navigation.find((n) => n.id === page)?.label}
             </span>
           </span>
           <div className="top-actions">
             <ThemeToggle />
-            <span className="privacy">
-              <span /> Только ваши данные
-            </span>
+            {page !== "admin" && (
+              <span className="privacy">
+                <span /> Только ваши данные
+              </span>
+            )}
             <a
               href="https://t.me/anton_climbing_bot"
               target="_blank"
@@ -460,6 +483,7 @@ function App() {
           </div>
         </header>
         <main>
+          {page !== "admin" && (
           <div
             className={
               page === "overview" && !selected && user
@@ -482,6 +506,7 @@ function App() {
                         ),
                         trainings: "Твои тренировки",
                         profile: "Личный профиль",
+                        admin: "Админ-панель",
                       }[page]}
                 </h1>
                 <p>
@@ -493,6 +518,7 @@ function App() {
                         trainings:
                           "История выходов, маршрутов и маленьких побед.",
                         profile: "Один аккаунт для сайта и Telegram-бота.",
+                        admin: "Пользователи, статистика и обратная связь.",
                       }[page]}
                 </p>
               </div>
@@ -534,6 +560,16 @@ function App() {
               />
             )}
           </div>
+          )}
+          {page === "admin" &&
+            (isAdmin ? (
+              <AdminPage csrf={csrf} />
+            ) : (
+              <section className="panel card">
+                <h2>Админ-панель</h2>
+                <p>Доступ только для администраторов.</p>
+              </section>
+            ))}
           {isDemo && (
             <div className="demo-banner alert alert-warning">
               <span>
@@ -548,6 +584,7 @@ function App() {
               </button>
             </div>
           )}
+          {page !== "admin" && (
           <>
               {page !== "profile" && !selected && (
                 <div className="filterbar">
@@ -1312,6 +1349,7 @@ function App() {
                 </>
               )}
           </>
+          )}
           {editing && selected && (
             <TrainingEdit
               key={selected.id}
@@ -1360,7 +1398,7 @@ function App() {
           </footer>
         </main>
         <nav className="mobile-bottom-nav" aria-label="Навигация на телефоне">
-          {navigation.map((n) => (
+          {visibleNavigation.map((n) => (
             <button
               key={n.id}
               className={page === n.id ? "active" : ""}
@@ -1373,6 +1411,12 @@ function App() {
           ))}
         </nav>
       </div>
+      {page !== "admin" && (
+        <FeedbackButton
+          csrf={csrf || undefined}
+          page={isDemo ? "demo" : "app:" + page}
+        />
+      )}
     </div>
   );
 }
