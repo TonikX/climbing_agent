@@ -73,6 +73,11 @@ async def ingest(session, raw: dict) -> dict:
     active = await session.scalar(select(TrainingSession).where(TrainingSession.user_id == user.id, TrainingSession.status == "active"))
     payload = {"command": command[:8000], "telegram_id": tid, "chat_id": cid, "username": actor.username,
                "mutation": not read_only}
+    if dialog and dialog.state == "gym_batch" and not envelope.callback_query and not menu_command and not command.startswith("/"):
+        payload["gym_batch_text"] = msg.text or ""
+        payload["command"] = "gym:batch:submit"
+        payload["mutation"] = True
+        lane = "fast"
     if dialog and dialog.state == "gym_place" and msg.text and not envelope.callback_query and not menu_command and not command.startswith("/"):
         payload["gym_place_query"] = True
     if reflection and not envelope.callback_query and not menu_command and not command.startswith("/") and not voice and not photo:

@@ -31,6 +31,7 @@ def button(text: str, data: str) -> dict:
 
 def active_training_actions(training) -> list:
     return [[button("💬 Записать пролаз", "attempt:ai")],
+            *([[button("📋 Несколько пролазов", "gym:batch")]] if getattr(training, "environment", None) == "indoor" else []),
             [button("📍 Место тренировки", "training:location")],
             [button("📅 Изменить дату", f"td:{training.id}:{training.version}")],
             [button("Завершить тренировку", "training:finish")],

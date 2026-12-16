@@ -3,6 +3,7 @@ import { X, Check, Search } from "lucide-react";
 import { activeTraining, request, type Training, type Attempt } from "./api";
 import { TrainingPhotoPicker, useTrainingPhotoQueue } from "./TrainingMemories";
 import "./attempt-form.css";
+import { GymBatchForm } from "./GymBatchForm";
 
 export type Entry = {
   id?: string;
@@ -237,6 +238,7 @@ export function AttemptForm({
     repeat?.id ?? null,
   );
   const [savedAttempt, setSavedAttempt] = useState<Attempt | null>(null);
+  const [batch, setBatch] = useState(false);
   const indoor = (training?.environment ?? environment) === "indoor";
   const bouldering =
     indoor && (training?.discipline ?? discipline) === "bouldering";
@@ -470,6 +472,17 @@ export function AttemptForm({
           <X size={22} />
         </button>
       </div>
+      {training?.environment === "indoor" && !saved && !continuing && ready && (
+        <>
+          <div className="btn-group my-3" aria-label="Режим записи">
+            <button type="button" className={batch ? "btn btn-outline-success" : "btn btn-success"} disabled={busy} onClick={() => setBatch(false)}>Один пролаз</button>
+            <button type="button" className={batch ? "btn btn-success" : "btn btn-outline-success"} disabled={busy} onClick={() => setBatch(true)}>Несколько пролазов</button>
+          </div>
+          <div hidden={!batch}>
+            <GymBatchForm training={training} csrf={csrf} busy={busy} setBusy={setBusy} onSaved={onSaved} />
+          </div>
+        </>
+      )}
       {saved ? (
         <div className="capture-success">
           <Check size={40} />
@@ -538,7 +551,7 @@ export function AttemptForm({
           </button>
         </div>
       ) : (
-        <form onSubmit={submit}>
+        <form hidden={batch && ready && training?.environment === "indoor" && !continuing} onSubmit={submit}>
           <p className="capture-intro">
             Запишите результат, пока помните детали. Поля со звёздочкой
             обязательны.

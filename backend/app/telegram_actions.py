@@ -23,6 +23,7 @@ from app.attempt_management import handle as handle_attempt_management, apply_in
 from app.attempt_capture import save_or_ask, place
 from app.catalog_capture import handle as handle_catalog
 from app.gym_capture import handle as handle_gym_place
+from app.gym_batch_chat import handle as handle_gym_batch
 
 
 async def reply(session, job: Job, value: str, keyboard=None, suffix="", document=None, access_request_id=None, monospace_tables=False):
@@ -78,6 +79,8 @@ async def complete(session, job: Job, intent: Intent | None = None, tokens: int 
         await reply(session, job, value, keyboard)
     elif user.status != "active":
         await reply(session, job, "Нужен доступ владельца. Подайте заявку через /start.", [[button("Запросить доступ", "access:request")]])
+    elif await handle_gym_batch(session, user, job, reply):
+        pass
     elif await handle_reflection(session, user, job, reply):
         pass
     elif await handle_gym_place(session, user, job, reply):
