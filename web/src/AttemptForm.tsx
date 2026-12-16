@@ -3,6 +3,7 @@ import { X, Check, Search } from "lucide-react";
 import { activeTraining, request, type Training, type Attempt } from "./api";
 import { TrainingPhotoPicker, useTrainingPhotoQueue } from "./TrainingMemories";
 import "./attempt-form.css";
+import { GymBatchForm } from "./GymBatchForm";
 
 export type Entry = {
   id?: string;
@@ -237,12 +238,20 @@ export function AttemptForm({
     repeat?.id ?? null,
   );
   const [savedAttempt, setSavedAttempt] = useState<Attempt | null>(null);
+  const [batch, setBatch] = useState(false);
   const indoor = (training?.environment ?? environment) === "indoor";
-  const bouldering =
-    indoor && (training?.discipline ?? discipline) === "bouldering";
+  const gymDiscipline = training ? training.discipline ?? "mixed" : discipline;
+  const bouldering = indoor && gymDiscipline === "bouldering";
+  const isBoulder = indoor && (bouldering || (gymDiscipline === "mixed" && belay === "bouldering"));
   useEffect(() => {
     if (bouldering) setBelay("bouldering");
-  }, [bouldering]);
+    else if (indoor && gymDiscipline === "rope" && belay === "bouldering") setBelay("");
+    if (isBoulder) {
+      setFalls("");
+      setHangs("");
+      setStyle(value => ["with_falls", "with_hangs"].includes(value) ? "unknown" : value);
+    }
+  }, [bouldering, indoor, gymDiscipline, belay, isBoulder]);
   const [date, setDate] = useState(() =>
     new Intl.DateTimeFormat("en-CA", {
       timeZone: timezone || "Europe/Moscow",
@@ -382,12 +391,11 @@ export function AttemptForm({
           color: color.trim() || null,
           description: description.trim() || null,
           training_id: training?.id || null,
-          location_id: area.id || null,
-          section_id: sector.id || null,
-          region: area.name.trim(),
-          sector: sector.name.trim(),
-          route_id: route.id || null,
-          name: route.name.trim() || null,
+          ...(!indoor || !training ? {location_id: area.id || null, region: area.name.trim()} : {}),
+          ...(!indoor ? {
+            section_id: sector.id || null, sector: sector.name.trim(),
+            route_id: route.id || null, name: route.name.trim() || null,
+          } : {}),
           grade: grade.trim(),
           ...(top !== "" ? { reached_top: top === "true" } : {}),
           ...(clean !== "" ? { clean_ascent: clean === "true" } : {}),
@@ -470,6 +478,20 @@ export function AttemptForm({
           <X size={22} />
         </button>
       </div>
+      {training?.environment === "indoor" && !saved && ready && (
+        <p className="mb-1 fw-semibold">Скалодром · {bouldering ? "Боулдеринг" : gymDiscipline === "rope" ? "Трудность" : "Смешанная тренировка"}</p>
+      )}
+      {training?.environment === "indoor" && !saved && !continuing && ready && (
+        <>
+          <div className="btn-group my-3" aria-label="Режим записи">
+            <button type="button" className={batch ? "btn btn-outline-success" : "btn btn-success"} disabled={busy} onClick={() => setBatch(false)}>Один пролаз</button>
+            <button type="button" className={batch ? "btn btn-success" : "btn btn-outline-success"} disabled={busy} onClick={() => setBatch(true)}>Несколько пролазов</button>
+          </div>
+          <div hidden={!batch}>
+            <GymBatchForm training={training} csrf={csrf} busy={busy} setBusy={setBusy} onSaved={onSaved} />
+          </div>
+        </>
+      )}
       {saved ? (
         <div className="capture-success">
           <Check size={40} />
@@ -538,7 +560,7 @@ export function AttemptForm({
           </button>
         </div>
       ) : (
-        <form onSubmit={submit}>
+        <form hidden={batch && ready && training?.environment === "indoor" && !continuing} onSubmit={submit}>
           <p className="capture-intro">
             Запишите результат, пока помните детали. Поля со звёздочкой
             обязательны.
@@ -611,12 +633,6 @@ export function AttemptForm({
                 </>
               )}
             </div>
-            {indoor && (
-              <p>
-                Название и номер трассы не обязательны. Каждая новая запись — другая
-                трасса. Для повторной попытки используйте «Ещё попытка».
-              </p>
-            )}
             {continuing && (
               <p>
                 Повторная попытка на выбранной трассе. Её категория и страховка
@@ -625,11 +641,10 @@ export function AttemptForm({
             )}
             <h3>Трасса</h3>
             <div className="capture-grid">
-              {!continuing && (
-                <>
+              {!continuing && (!indoor || !training) && (
                   <CatalogField
                     title={indoor ? "Скалодром" : "Район"}
-                    required={!indoor || !training}
+                    required
                     kind="locations"
                     locationType={indoor ? "gym" : "outdoor"}
                     value={area}
@@ -641,9 +656,12 @@ export function AttemptForm({
                       setRoute(empty);
                     }}
                   />
+              )}
+              {!continuing && !indoor && (
+                <>
                   <CatalogField
-                    title={indoor ? "Зона / зал" : "Сектор"}
-                    required={!indoor && !continuing}
+                    title="Сектор"
+                    required
                     kind="sections"
                     locationType={indoor ? "gym" : "outdoor"}
                     value={sector}
@@ -759,14 +777,20 @@ export function AttemptForm({
                   }}
                 >
                   <option value="">Выберите</option>
-                  {styles.map(([v, l]) => (
+                  {styles.filter(([v]) => !isBoulder || !["with_falls", "with_hangs"].includes(v)).map(([v, l]) => (
                     <option key={v} value={v}>
                       {l}
                     </option>
                   ))}
                 </select>
               </label>
-              <label>
+              {indoor && gymDiscipline === "mixed" && <label>Дисциплина
+                <select className="form-select" value={isBoulder ? "bouldering" : "rope"}
+                  onChange={e => setBelay(e.target.value === "bouldering" ? "bouldering" : "")}>
+                  <option value="rope">Трудность</option><option value="bouldering">Боулдеринг</option>
+                </select>
+              </label>}
+              {!isBoulder && <label>
                 Тип страховки *
                 <select
                   className="form-select"
@@ -776,13 +800,13 @@ export function AttemptForm({
                   onChange={(e) => setBelay(e.target.value)}
                 >
                   <option value="">Выберите</option>
-                  {belays.map(([v, l]) => (
+                  {belays.filter(([v]) => !indoor || v !== "bouldering").map(([v, l]) => (
                     <option key={v} value={v}>
                       {l}
                     </option>
                   ))}
                 </select>
-              </label>
+              </label>}
             </div>
             <p className="capture-hint">
               Onsight / Flash / Red Point означают чистый пролаз. Срыв или
@@ -817,7 +841,7 @@ export function AttemptForm({
                 ))}
             </div>
             <label>
-              Комментарий
+              {indoor ? "Комментарий к пролазу (необязательно)" : "Комментарий"}
               <textarea
                 className="form-control"
                 maxLength={1000}

@@ -101,6 +101,17 @@ async def summary_create(command: SummaryCreate, session: Session, uid: UserId, 
     return await run_mutation(session, uid, "rest:summary", key, command.model_dump(mode="json", exclude_unset=True), action)
 
 
+from app.gym_batch import GymBatch, save_batch
+
+
+@router.post("/trainings/{tid}/gym-batch", status_code=201)
+async def gym_batch(tid: str, command: GymBatch, session: Session, uid: UserId, key: Key = None):
+    async def action():
+        return await save_batch(session, uid, tid, command)
+    return await run_mutation(session, uid, "rest:gym-batch", key,
+                              {"training_id": tid, **command.model_dump()}, action, 201)
+
+
 @router.post("/web-attempts", status_code=201)
 async def web_attempt_create(command: WebAttemptCreate, session: Session, uid: UserId, key: Key = None):
     from app.web_attempts import save
