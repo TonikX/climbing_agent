@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import type { Training } from "./api";
 
 function blank(belay: string) {
-  return {grade: "", belay, top: "", style: "unknown", falls: "", hangs: ""};
+  return {grade: "", belay, top: "", style: "unknown", falls: "", hangs: "", notes: ""};
 }
 type Row = ReturnType<typeof blank>;
 const clean = (style: string) => ["onsight", "flash", "redpoint"].includes(style);
@@ -54,6 +54,7 @@ export function GymBatchForm({training, csrf, busy, setBusy, onSaved}: {
         headers: {"Content-Type": "application/json", "X-CSRF-Token": csrf, "Idempotency-Key": key.current},
         body: JSON.stringify({rows: rows.map(r => ({
           grade: r.grade.trim(), belay: r.belay, reached_top: r.top === "yes", style: r.style,
+          notes: r.notes.trim() || null,
           falls: r.falls === "" ? null : Number(r.falls), hangs: r.hangs === "" ? null : Number(r.hangs),
         }))}),
       });
@@ -105,6 +106,11 @@ export function GymBatchForm({training, csrf, busy, setBusy, onSaved}: {
             <input type="number" inputMode="numeric" min={0} max={999} placeholder={clean(row.style) ? "0" : "—"}
               value={row[field]} onChange={e => update(i, {[field]: e.target.value})} /></label>)}
         </div>
+        <label className="mt-2">Комментарий к пролазу (необязательно)
+          <textarea rows={2} maxLength={1000} value={row.notes}
+            placeholder="Например, красная трасса справа от арки"
+            onChange={e => update(i, {notes: e.target.value})} />
+        </label>
       </section>)}
       <button type="button" className="btn btn-outline-success" disabled={rows.length >= 30}
         onClick={() => change([...rows, blank(rows[rows.length - 1].belay)])}>+ Ещё пролаз</button>

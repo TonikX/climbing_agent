@@ -391,12 +391,11 @@ export function AttemptForm({
           color: color.trim() || null,
           description: description.trim() || null,
           training_id: training?.id || null,
-          location_id: area.id || null,
-          section_id: sector.id || null,
-          region: area.name.trim(),
-          sector: sector.name.trim(),
-          route_id: route.id || null,
-          name: route.name.trim() || null,
+          ...(!indoor || !training ? {location_id: area.id || null, region: area.name.trim()} : {}),
+          ...(!indoor ? {
+            section_id: sector.id || null, sector: sector.name.trim(),
+            route_id: route.id || null, name: route.name.trim() || null,
+          } : {}),
           grade: grade.trim(),
           ...(top !== "" ? { reached_top: top === "true" } : {}),
           ...(clean !== "" ? { clean_ascent: clean === "true" } : {}),
@@ -634,12 +633,6 @@ export function AttemptForm({
                 </>
               )}
             </div>
-            {indoor && (
-              <p>
-                Название и номер трассы не обязательны. Каждая новая запись — другая
-                трасса. Для повторной попытки используйте «Ещё попытка».
-              </p>
-            )}
             {continuing && (
               <p>
                 Повторная попытка на выбранной трассе. Её категория и страховка
@@ -648,11 +641,10 @@ export function AttemptForm({
             )}
             <h3>Трасса</h3>
             <div className="capture-grid">
-              {!continuing && (
-                <>
+              {!continuing && (!indoor || !training) && (
                   <CatalogField
                     title={indoor ? "Скалодром" : "Район"}
-                    required={!indoor || !training}
+                    required
                     kind="locations"
                     locationType={indoor ? "gym" : "outdoor"}
                     value={area}
@@ -664,9 +656,12 @@ export function AttemptForm({
                       setRoute(empty);
                     }}
                   />
+              )}
+              {!continuing && !indoor && (
+                <>
                   <CatalogField
-                    title={indoor ? "Зона / зал" : "Сектор"}
-                    required={!indoor && !continuing}
+                    title="Сектор"
+                    required
                     kind="sections"
                     locationType={indoor ? "gym" : "outdoor"}
                     value={sector}
@@ -846,7 +841,7 @@ export function AttemptForm({
                 ))}
             </div>
             <label>
-              Комментарий
+              {indoor ? "Комментарий к пролазу (необязательно)" : "Комментарий"}
               <textarea
                 className="form-control"
                 maxLength={1000}

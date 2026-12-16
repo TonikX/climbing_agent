@@ -16,6 +16,7 @@ class GymRow(BaseModel):
     style: Literal["unknown", "flash", "onsight", "redpoint", "with_falls", "with_hangs", "not_reached"] = "unknown"
     falls: int | None = Field(None, ge=0, le=999)
     hangs: int | None = Field(None, ge=0, le=999)
+    notes: str | None = Field(None, max_length=1000)
 
 
 class GymBatch(BaseModel):

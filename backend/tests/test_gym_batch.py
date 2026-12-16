@@ -42,7 +42,7 @@ class GymBatchTest(unittest.IsolatedAsyncioTestCase):
         headers["Idempotency-Key"] = "gym-series"
         url = f"/api/v1/trainings/{tid}/gym-batch"
         body = {"rows": [
-            {"grade": "6а", "belay": "lead", "reached_top": True, "style": "flash"},
+            {"grade": "6а", "belay": "lead", "reached_top": True, "style": "flash", "notes": "  Красная у арки  "},
             {"grade": "6A", "belay": "top_rope", "reached_top": False, "falls": 2, "hangs": 1},
         ]}
         first = await self.client.post(url, headers=headers, json=body)
@@ -54,6 +54,8 @@ class GymBatchTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([r[:6] for r in rows], [
             ("flash", True, True, 0, 0, "lead"), ("not_reached", False, False, 2, 1, "top_rope")])
         self.assertNotEqual(rows[0][-1], rows[1][-1])
+        notes = await self.conn.scalars(select(RouteAttempt.notes).order_by(RouteAttempt.sequence))
+        self.assertEqual(list(notes), ["Красная у арки", None])
 
     async def test_invalid_second_row_and_foreign_training(self):
         headers, tid = await self.start(discipline="bouldering")
