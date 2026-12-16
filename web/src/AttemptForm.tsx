@@ -240,11 +240,18 @@ export function AttemptForm({
   const [savedAttempt, setSavedAttempt] = useState<Attempt | null>(null);
   const [batch, setBatch] = useState(false);
   const indoor = (training?.environment ?? environment) === "indoor";
-  const bouldering =
-    indoor && (training?.discipline ?? discipline) === "bouldering";
+  const gymDiscipline = training ? training.discipline ?? "mixed" : discipline;
+  const bouldering = indoor && gymDiscipline === "bouldering";
+  const isBoulder = indoor && (bouldering || (gymDiscipline === "mixed" && belay === "bouldering"));
   useEffect(() => {
     if (bouldering) setBelay("bouldering");
-  }, [bouldering]);
+    else if (indoor && gymDiscipline === "rope" && belay === "bouldering") setBelay("");
+    if (isBoulder) {
+      setFalls("");
+      setHangs("");
+      setStyle(value => ["with_falls", "with_hangs"].includes(value) ? "unknown" : value);
+    }
+  }, [bouldering, indoor, gymDiscipline, belay, isBoulder]);
   const [date, setDate] = useState(() =>
     new Intl.DateTimeFormat("en-CA", {
       timeZone: timezone || "Europe/Moscow",
@@ -472,6 +479,9 @@ export function AttemptForm({
           <X size={22} />
         </button>
       </div>
+      {training?.environment === "indoor" && !saved && ready && (
+        <p className="mb-1 fw-semibold">Скалодром · {bouldering ? "Боулдеринг" : gymDiscipline === "rope" ? "Трудность" : "Смешанная тренировка"}</p>
+      )}
       {training?.environment === "indoor" && !saved && !continuing && ready && (
         <>
           <div className="btn-group my-3" aria-label="Режим записи">
@@ -772,14 +782,20 @@ export function AttemptForm({
                   }}
                 >
                   <option value="">Выберите</option>
-                  {styles.map(([v, l]) => (
+                  {styles.filter(([v]) => !isBoulder || !["with_falls", "with_hangs"].includes(v)).map(([v, l]) => (
                     <option key={v} value={v}>
                       {l}
                     </option>
                   ))}
                 </select>
               </label>
-              <label>
+              {indoor && gymDiscipline === "mixed" && <label>Дисциплина
+                <select className="form-select" value={isBoulder ? "bouldering" : "rope"}
+                  onChange={e => setBelay(e.target.value === "bouldering" ? "bouldering" : "")}>
+                  <option value="rope">Трудность</option><option value="bouldering">Боулдеринг</option>
+                </select>
+              </label>}
+              {!isBoulder && <label>
                 Тип страховки *
                 <select
                   className="form-select"
@@ -789,13 +805,13 @@ export function AttemptForm({
                   onChange={(e) => setBelay(e.target.value)}
                 >
                   <option value="">Выберите</option>
-                  {belays.map(([v, l]) => (
+                  {belays.filter(([v]) => !indoor || v !== "bouldering").map(([v, l]) => (
                     <option key={v} value={v}>
                       {l}
                     </option>
                   ))}
                 </select>
-              </label>
+              </label>}
             </div>
             <p className="capture-hint">
               Onsight / Flash / Red Point означают чистый пролаз. Срыв или

@@ -11,6 +11,7 @@ export function GymBatchForm({training, csrf, busy, setBusy, onSaved}: {
   training: Training; csrf: string; busy: boolean; setBusy: (busy: boolean) => void; onSaved: () => void;
 }) {
   const boulder = training.discipline === "bouldering";
+  const mixed = !training.discipline || training.discipline === "mixed";
   const [rows, setRows] = useState(() => [blank(boulder ? "bouldering" : ""), blank(boulder ? "bouldering" : "")]);
   const [error, setError] = useState("");
   const key = useRef("");
@@ -22,6 +23,10 @@ export function GymBatchForm({training, csrf, busy, setBusy, onSaved}: {
   }
   function update(i: number, patch: Partial<Row>) {
     const row = {...rows[i], ...patch};
+    if (patch.belay === "bouldering") {
+      row.falls = row.hangs = "";
+      if (["with_falls", "with_hangs"].includes(row.style)) row.style = "unknown";
+    }
     if (patch.top === "no") row.style = "not_reached";
     if (patch.top === "yes" && row.style === "not_reached") row.style = "unknown";
     if (patch.style === "not_reached") row.top = "no";
@@ -67,7 +72,8 @@ export function GymBatchForm({training, csrf, busy, setBusy, onSaved}: {
     }
   }
   return <form onSubmit={submit}>
-    <p className="capture-intro">Каждая строка — новая трасса. Укажите категорию, страховку и результат. Пустые счётчики означают «неизвестно».</p>
+    <p className="capture-intro">Каждая строка — новая трасса. {mixed ? "Выберите дисциплину для каждого пролаза." :
+      boulder ? "Укажите категорию и результат." : "Укажите категорию, страховку и результат."}</p>
     <fieldset disabled={busy}>
       {rows.map((row, i) => <section key={i} className="border rounded-3 p-3 mb-3">
         <div className="d-flex align-items-center justify-content-between mb-2">
@@ -77,20 +83,25 @@ export function GymBatchForm({training, csrf, busy, setBusy, onSaved}: {
         </div>
         <div className="capture-grid">
           <label>Категория *<input required maxLength={30} placeholder="6A+" value={row.grade} onChange={e => update(i, {grade: e.target.value})} /></label>
-          <label>Страховка *<select required disabled={boulder} value={row.belay} onChange={e => update(i, {belay: e.target.value})}>
+          {mixed && <label>Дисциплина<select value={row.belay === "bouldering" ? "bouldering" : "rope"}
+            onChange={e => update(i, {belay: e.target.value === "bouldering" ? "bouldering" : ""})}>
+            <option value="rope">Трудность</option><option value="bouldering">Боулдеринг</option>
+          </select></label>}
+          {row.belay !== "bouldering" && <label>Страховка *<select required value={row.belay} onChange={e => update(i, {belay: e.target.value})}>
             <option value="">Выберите</option>
-            {!boulder && <><option value="lead">Нижняя</option><option value="top_rope">Верхняя</option><option value="auto_belay">Автостраховка</option></>}
-            {training.discipline !== "rope" && <option value="bouldering">Боулдеринг</option>}
-          </select></label>
+            <option value="lead">Нижняя</option><option value="top_rope">Верхняя</option><option value="auto_belay">Автостраховка</option>
+          </select></label>}
           <label>Долез до конца *<select required value={row.top} onChange={e => update(i, {top: e.target.value})}>
             <option value="">Выберите</option><option value="yes">Да</option><option value="no">Нет</option>
           </select></label>
           <label>Стиль<select value={row.style} onChange={e => update(i, {style: e.target.value})}>
             <option value="unknown">Неизвестно</option><option value="onsight">Onsight</option><option value="flash">Flash</option>
-            <option value="redpoint">Red Point</option><option value="with_falls">Со срывом</option>
-            <option value="with_hangs">С зависанием</option><option value="not_reached">Не долез</option>
+            <option value="redpoint">Red Point</option>
+            {row.belay !== "bouldering" && <><option value="with_falls">Со срывом</option>
+              <option value="with_hangs">С зависанием</option></>}
+            <option value="not_reached">Не долез</option>
           </select></label>
-          {(["falls", "hangs"] as const).map(field => <label key={field}>{field === "falls" ? "Срывы" : "Зависания"}
+          {row.belay !== "bouldering" && (["falls", "hangs"] as const).map(field => <label key={field}>{field === "falls" ? "Срывы" : "Зависания"}
             <input type="number" inputMode="numeric" min={0} max={999} placeholder={clean(row.style) ? "0" : "—"}
               value={row[field]} onChange={e => update(i, {[field]: e.target.value})} /></label>)}
         </div>
